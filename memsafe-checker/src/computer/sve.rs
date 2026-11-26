@@ -13,6 +13,17 @@ const VECTOR_LENGTH_COUNTS: [&str; 15] = [
     "addvl", "addpl", "rdvl",
 ];
 
+pub fn reads_the_vector_length(opcode: &str) -> bool {
+    VECTOR_LENGTH_COUNTS.contains(&opcode)
+        || matches!(opcode, "whilelo" | "whilelt" | "ptrue" | "ptrues")
+}
+
+pub fn vector_lengths() -> impl Iterator<Item = i64> {
+    (SHORTEST_VECTOR_BYTES..=LONGEST_VECTOR_BYTES)
+        .step_by(VECTOR_LENGTH_GRANULE as usize)
+        .filter(|bytes| (*bytes as u64).is_power_of_two())
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActiveLanes {
     pub start: RegisterValue,
@@ -198,7 +209,14 @@ impl ARMCORTEXA {
         Ok(())
     }
 
+    pub(crate) fn pin_vector_bytes(&mut self, bytes: i64) {
+        self.pinned_vector_bytes = Some(bytes);
+    }
+
     fn vector_bytes(&mut self) -> AbstractExpression {
+        if let Some(bytes) = self.pinned_vector_bytes {
+            return AbstractExpression::Immediate(bytes);
+        }
         if !self.vector_bytes_bounded {
             self.vector_bytes_bounded = true;
             let length = ast::Int::new_const(VECTOR_BYTES);
@@ -320,6 +338,9 @@ impl ARMCORTEXA {
 
     fn vector_lengths(&mut self, multiple: i64, divisor: i64) -> RegisterValue {
         let length = self.vector_bytes();
+        if let AbstractExpression::Immediate(bytes) = length {
+            return RegisterValue::new_imm(multiple * bytes / divisor);
+        }
         let scaled = generate_expression("*", AbstractExpression::Immediate(multiple), length);
         let value = generate_expression("/", scaled, AbstractExpression::Immediate(divisor));
         RegisterValue::new(RegisterKind::RegisterBase, Some(value), 0)

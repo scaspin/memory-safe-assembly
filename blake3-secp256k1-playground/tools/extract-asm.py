@@ -169,6 +169,19 @@ def read_symbols(obj):
     return symbols
 
 
+def place_common_symbols(symbols):
+    placed = []
+    alignments = {}
+    for section, address, size, name in symbols:
+        if section == "*COM*":
+            own_section = f".bss.common.{name}"
+            placed.append((own_section, 0, address, name))
+            alignments[own_section] = size
+        else:
+            placed.append((section, address, size, name))
+    return placed, alignments
+
+
 def read_relocations(obj):
     """section -> {offset: (type, target section or symbol, addend)}."""
     relocations = {}
@@ -244,7 +257,7 @@ def read_instructions(obj, arch):
 class Object:
     def __init__(self, obj):
         self.arch = read_arch(obj)
-        self.symbols = read_symbols(obj)
+        self.symbols, common_alignments = place_common_symbols(read_symbols(obj))
         self.function_names = read_function_names(obj)
         self.text_size = len(read_section_bytes(obj, ".text"))
         self.relocations = read_relocations(obj)
@@ -260,8 +273,11 @@ class Object:
                 if target in sections and target != ".text" and not target.startswith(".eh_frame")
             }
         )
-        self.data = {s: read_section_bytes(obj, s) for s in self.data_sections}
-        self.section_alignments = read_section_alignments(obj)
+        self.data = {
+            s: b"" if s in common_alignments else read_section_bytes(obj, s)
+            for s in self.data_sections
+        }
+        self.section_alignments = read_section_alignments(obj) | common_alignments
         self.name_unnamed_jump_tables()
 
         self.names = {}

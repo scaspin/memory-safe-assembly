@@ -349,6 +349,17 @@ impl ARMCORTEXA {
                 "mul" => {
                     self.arithmetic("*", |x, y| x * y, instruction.operands.clone());
                 }
+                "and" if self.power_of_two_mask(&instruction.operands).is_some() => {
+                    let exact = self
+                        .power_of_two_mask(&instruction.operands)
+                        .expect("checked by the guard");
+                    self.set_register(
+                        &instruction.operands[0],
+                        RegisterKind::RegisterBase,
+                        Some(exact),
+                        0,
+                    );
+                }
                 "and" => {
                     let mask = self.nonnegative_mask(instruction);
                     self.arithmetic("&", |x, y| x & y, instruction.operands.clone());

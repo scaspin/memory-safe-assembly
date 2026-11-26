@@ -4668,8 +4668,8 @@ jne	Lx86_64cpuid__4d0
 Lx86_64cpuid__4e3:
 xorq	%r10, %r10
 rep	retq
-	.section *COM*
-	.zero 40
+	.section .bss.common.OPENSSL_ia32cap_P
+	.p2align 2
 OPENSSL_ia32cap_P:
-	.size OPENSSL_ia32cap_P, 4
-	.zero 4
+	.size OPENSSL_ia32cap_P, 40
+	.zero 40

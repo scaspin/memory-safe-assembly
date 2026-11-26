@@ -103,7 +103,8 @@ impl X86_64 {
             &ast::Int::from_i64(1),
         ]);
 
-        let (low, high) = if name == STACK {
+        let (low, high) = if self.is_stack_alias(&name) {
+            let start = ast::Int::new_const(STACK);
             let stack_pointer = &self.registers[RSP];
             let deepest = (stack_pointer.kind == RegisterKind::RegisterBase)
                 .then(|| expression_to_ast(stack_pointer.expression()))
@@ -156,7 +157,7 @@ impl X86_64 {
                     "below-region is {a:?} and past-end is {b:?}, model: {:?}",
                     self.solver.get_model()
                 );
-                let extent = if name == STACK {
+                let extent = if self.is_stack_alias(&name) {
                     format!("the stack frame (entry rsp + {})", self.stack_top)
                 } else {
                     format!("region of length {}", region.get_length())
@@ -207,6 +208,27 @@ impl X86_64 {
         };
         let base = address.base.clone()?;
         let (_, symbol, label_offset) = self.region_of(&base)?;
+        if let Some((low, high, stride)) =
+            syntactic_index_range(&base, &symbol, address.offset + label_offset)
+            && low >= 0
+            && high <= length - width
+            && (high - low) / stride <= MOST_ENTRIES
+        {
+            let entries: Option<Vec<i64>> = (low..=high)
+                .step_by(stride as usize)
+                .map(|at| match table.read(at, width) {
+                    Some(entry)
+                        if entry.kind == RegisterKind::Immediate && entry.base.is_none() =>
+                    {
+                        Some(entry.offset & ((1i64 << (8 * width)) - 1))
+                    }
+                    _ => None,
+                })
+                .collect();
+            if let Some(entries) = entries {
+                return Some((*entries.iter().min()?, *entries.iter().max()?));
+            }
+        }
         let within = ast::Int::sub(&[
             &ast::Int::add(&[
                 &expression_to_ast(base)?,
@@ -458,6 +480,30 @@ impl X86_64 {
             ));
         }
         let Some(AbstractExpression::Abstract(name)) = &address.base else {
+            if let Some(frame) = address
+                .base
+                .as_ref()
+                .filter(|base| self.offsets_a_stack_frame(&region, base))
+                .and_then(|base| self.offset_frames.get(&base.to_string()).cloned())
+            {
+                let Some((value, cells)) = self.memory.get(&frame).and_then(|r| {
+                    Some((
+                        r.read(address.offset, width)?,
+                        r.overlapping(address.offset, width),
+                    ))
+                }) else {
+                    return Ok(unknown());
+                };
+                for cell in cells {
+                    self.note_element_read(&frame, cell);
+                }
+                return Ok(self.narrow_checked(&value, width));
+            }
+            if self.is_stack_alias(&region)
+                && let Some(value) = self.offset_frame_cell_at(address, width)
+            {
+                return Ok(self.narrow_checked(&value, width));
+            }
             if let Some((low, high)) = self.constant_table_range(&region, address, width) {
                 return Ok(self.unknown_between(
                     AbstractExpression::Immediate(low),
@@ -472,6 +518,11 @@ impl X86_64 {
             .get(&region)
             .and_then(|r| Some((r.read(offset, width)?, r.overlapping(offset, width))))
         else {
+            if self.is_stack_alias(&region)
+                && let Some(value) = self.offset_frame_cell_at(address, width)
+            {
+                return Ok(self.narrow_checked(&value, width));
+            }
             return Ok(unknown());
         };
         for cell in cells {
@@ -493,6 +544,7 @@ impl X86_64 {
         )?;
         self.note_access(RegionType::WRITE, address);
         let base = address.base.clone().expect("checked by the access");
+        self.forget_aliased_stack_cells(&region, &base, address.offset, width);
         match &base {
             AbstractExpression::Abstract(name) => {
                 let (region, offset) = self.get_memory_pointer(name.clone(), address.offset);
@@ -502,9 +554,157 @@ impl X86_64 {
                 };
                 self.store_cell(&MemoryCell { region, offset }, kept, width);
             }
-            _ => self.forget_written(&region, &base, address.offset, width, Some(&value)),
+            _ => {
+                self.forget_written(&region, &base, address.offset, width, Some(&value));
+                if width == 8
+                    && self.carries_region(&value)
+                    && let Some(frame) = self.offset_frame(&region, &base)
+                {
+                    let kept = match width {
+                        1 | 2 | 4 => self.narrow_checked(&value, width),
+                        _ => value,
+                    };
+                    let cell = MemoryCell {
+                        region: frame,
+                        offset: address.offset,
+                    };
+                    self.store_cell(&cell, kept, width);
+                }
+            }
         }
         Ok(())
+    }
+
+    fn offsets_a_stack_frame(&self, region: &str, base: &AbstractExpression) -> bool {
+        let names = base.get_abstracts();
+        self.is_stack_alias(region)
+            && names.iter().any(|name| self.is_stack_alias(name))
+            && names.iter().all(|name| !name.contains("_?"))
+            && crate::widening::Affine::of(base).is_some_and(|affine| {
+                affine
+                    .terms
+                    .iter()
+                    .all(|(atom, _)| matches!(atom, AbstractExpression::Abstract(_)))
+            })
+    }
+
+    fn offset_frame_cell_at(&self, address: &RegisterValue, width: i64) -> Option<RegisterValue> {
+        let wanted = expression_to_ast(address.expression())?;
+        self.offset_frames.values().find_map(|frame| {
+            let region = self.memory.get(frame)?;
+            region.content.keys().find_map(|&offset| {
+                if region.width_at(offset).unwrap_or(8) != width {
+                    return None;
+                }
+                let start = ast::Int::add(&[
+                    &ast::Int::new_const(frame.clone()),
+                    &ast::Int::from_i64(offset),
+                ]);
+                (self.solver.check_timed(&[start.eq(&wanted).not()]) == SatResult::Unsat)
+                    .then(|| region.read(offset, width))
+                    .flatten()
+            })
+        })
+    }
+
+    fn offset_frame(&mut self, region: &str, base: &AbstractExpression) -> Option<String> {
+        if !self.offsets_a_stack_frame(region, base) {
+            return None;
+        }
+        let key = base.to_string();
+        if let Some(frame) = self.offset_frames.get(&key) {
+            return Some(frame.clone());
+        }
+        let position = expression_to_ast(base.clone())?;
+        let AbstractExpression::Abstract(frame) = self.fresh("frame") else {
+            return None;
+        };
+        self.solver
+            .assert(ast::Int::new_const(frame.clone()).eq(&position));
+        self.memory.insert(
+            frame.clone(),
+            MemorySafeRegion::new(abstract_of("MAX"), RegionType::RW),
+        );
+        self.stack_frames.insert(frame.clone());
+        self.offset_frames.insert(key, frame.clone());
+        log::info!("stack cells at {base} are tracked as {frame}");
+        Some(frame)
+    }
+
+    pub(crate) fn is_stack_alias(&self, region: &str) -> bool {
+        region == STACK || self.stack_frames.contains(region)
+    }
+
+    pub(crate) fn rebased_stack_pointer(&mut self, value: RegisterValue) -> RegisterValue {
+        let Some(base) = value.base.as_ref() else {
+            return value;
+        };
+        if value.kind != RegisterKind::RegisterBase
+            || matches!(base, AbstractExpression::Abstract(_))
+            || !base
+                .get_abstracts()
+                .iter()
+                .any(|name| self.is_stack_alias(name))
+        {
+            return value;
+        }
+        let Some(position) = expression_to_ast(value.expression()) else {
+            return value;
+        };
+        let AbstractExpression::Abstract(frame) = self.fresh("frame") else {
+            return value;
+        };
+        self.solver
+            .assert(ast::Int::new_const(frame.clone()).eq(&position));
+        self.memory.insert(
+            frame.clone(),
+            MemorySafeRegion::new(abstract_of("MAX"), RegionType::RW),
+        );
+        self.stack_frames.insert(frame.clone());
+        log::info!("the stack pointer moves to {position}, tracked as {frame}");
+        RegisterValue::new(
+            RegisterKind::RegisterBase,
+            Some(AbstractExpression::Abstract(frame)),
+            0,
+        )
+    }
+
+    fn forget_aliased_stack_cells(
+        &mut self,
+        region: &str,
+        base: &AbstractExpression,
+        offset: i64,
+        width: i64,
+    ) {
+        if self.stack_frames.is_empty() || !self.is_stack_alias(region) {
+            return;
+        }
+        let Some(start) = expression_to_ast(base.clone())
+            .map(|b| ast::Int::add(&[&b, &ast::Int::from_i64(offset)]))
+        else {
+            return;
+        };
+        let end = ast::Int::add(&[&start, &ast::Int::from_i64(width)]);
+        let aliases: Vec<String> = std::iter::once(STACK.to_string())
+            .chain(self.stack_frames.iter().cloned())
+            .filter(|alias| alias != region)
+            .collect();
+        for alias in aliases {
+            let cells: Vec<(i64, i64)> = self.memory[&alias]
+                .content
+                .keys()
+                .map(|k| (*k, self.memory[&alias].width_at(*k).unwrap_or(8)))
+                .collect();
+            for (k, cell_width) in cells {
+                let cell_start =
+                    ast::Int::add(&[&ast::Int::new_const(alias.clone()), &ast::Int::from_i64(k)]);
+                let cell_end = ast::Int::add(&[&cell_start, &ast::Int::from_i64(cell_width)]);
+                let overlap = ast::Bool::and(&[&start.lt(&cell_end), &cell_start.lt(&end)]);
+                if self.solver.check_timed(&[overlap]) != SatResult::Unsat {
+                    self.forget_cell(&alias, k);
+                }
+            }
+        }
     }
 
     fn forget_written(
@@ -516,7 +716,7 @@ impl X86_64 {
         value: Option<&RegisterValue>,
     ) {
         self.forget_where_written(base, offset, width, value);
-        if region == STACK {
+        if self.is_stack_alias(region) {
             self.blind_stack_writes.push((base.clone(), offset, width));
         }
     }
@@ -529,13 +729,18 @@ impl X86_64 {
         let region = self.mem_safe_access(address, RegionType::WRITE, length.clone())?;
         self.note_access(RegionType::WRITE, address);
         let base = address.base.clone().expect("checked by the access");
+        let reach = match length {
+            AbstractExpression::Immediate(n) => n,
+            _ => 1 << 40,
+        };
+        self.forget_aliased_stack_cells(&region, &base, address.offset, reach);
         match length {
             AbstractExpression::Immediate(n) => {
                 self.forget_written(&region, &base, address.offset, n, None)
             }
             spanned => {
                 self.forget_where_spanned(&base, address.offset, &spanned, None);
-                if region == STACK {
+                if self.is_stack_alias(&region) {
                     self.blind_stack_writes
                         .push((base, address.offset, 1 << 40));
                 }
@@ -572,4 +777,38 @@ pub fn add_values(a: &RegisterValue, b: &RegisterValue) -> RegisterValue {
             RegisterValue::new(kind, base, a.offset.wrapping_add(b.offset))
         }
     }
+}
+
+fn syntactic_index_range(
+    base: &AbstractExpression,
+    symbol: &str,
+    offset: i64,
+) -> Option<(i64, i64, i64)> {
+    let form = crate::widening::Affine::of(base)?;
+    let mut anchored = false;
+    let (mut low, mut high) = (
+        form.constant.checked_add(offset)?,
+        form.constant.checked_add(offset)?,
+    );
+    let mut stride: i64 = 64;
+    for (atom, coefficient) in &form.terms {
+        if *atom == AbstractExpression::Abstract(symbol.to_string())
+            && *coefficient == 1
+            && !anchored
+        {
+            anchored = true;
+            continue;
+        }
+        let (atom_low, atom_high) = crate::widening::unsigned_range(atom)?;
+        let (a, b) = (
+            atom_low.checked_mul(*coefficient)?,
+            atom_high.checked_mul(*coefficient)?,
+        );
+        low = low.checked_add(a.min(b))?;
+        high = high.checked_add(a.max(b))?;
+        while stride > 1 && coefficient % stride != 0 {
+            stride /= 2;
+        }
+    }
+    anchored.then_some((low, high, stride))
 }

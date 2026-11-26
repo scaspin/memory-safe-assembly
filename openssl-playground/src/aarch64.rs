@@ -280,7 +280,7 @@ fn poly1305_blocks(ctx: &mut [u64; 24], input: &[u8], padbit: u32);
 #[bums_macros::check_mem_safe("poly1305-armv8.S", ctx.as_mut_ptr(), mac.as_mut_ptr(), nonce.as_ptr())]
 fn poly1305_emit(ctx: &mut [u64; 24], mac: &mut [u8; 16], nonce: &[u32; 4]);
 
-#[bums_macros::check_mem_safe("poly1305-armv8-with-sve2.S", ctx as *mut _, input.as_ptr(), input.len(), padbit, [input.len() % 16 == 0, ctx.2 == 0 || (ctx.2 % 4 == 0 && ctx.2 >= -28 && ctx.2 <= -12)])]
+#[bums_macros::check_mem_safe("poly1305-armv8-with-sve2.S", ctx as *mut _, input.as_ptr(), input.len(), padbit, [input.len() % 16 == 0, (ctx.2 == 0 && ctx.1 == 0) || (sve_vector_bytes == 16 && ctx.2 == -12) || (sve_vector_bytes == 32 && ctx.2 == -16) || (sve_vector_bytes == 64 && ctx.2 == -20) || (sve_vector_bytes == 128 && ctx.2 == -24) || (sve_vector_bytes == 256 && ctx.2 == -28)])]
 fn poly1305_blocks_sve2(ctx: &mut ([u64; 3], u32, i32, [u64; 20]), input: &[u8], padbit: u32);
 
 #[bums_macros::check_mem_safe("sha1-armv8.S", ctx.as_mut_ptr(), input.as_ptr(), input.len() / 64, [input.len() >= 64, input.len() % 64 == 0])]

@@ -46,7 +46,7 @@ impl fmt::Display for Obligation {
 
 enum Discharge {
     Closed(bool),
-    LeftThrough(usize, Vec<(AbstractComparison, bool)>),
+    LeftThrough(usize, Vec<(AbstractComparison, bool)>, bool),
     Refuted,
 }
 
@@ -65,6 +65,7 @@ enum Decline {
     LowBitsWalker(usize),
     EscapedLeader(LoopId, usize, usize),
     ConcretelyBounded(usize, i64),
+    SelectTurned(usize),
 }
 
 impl Decline {
@@ -109,6 +110,9 @@ impl Decline {
             ),
             Decline::EscapedLeader(id, i, j) => log::info!(
                 "{id} at line {pc} declined: x{i} follows x{j}, which escaped its confinement"
+            ),
+            Decline::SelectTurned(select) => log::info!(
+                "line {pc} loops through the select at line {select}, which has not taken the same arm twice, unrolling"
             ),
         }
     }
@@ -184,6 +188,11 @@ pub(super) struct PathLoops<M: Machine> {
     pub(super) concrete_latch_visits: BTreeMap<usize, (usize, i64)>,
     pub(super) concrete_latch_ends: BTreeMap<usize, ConcreteLatchEnd>,
     pub(super) costly_latches: BTreeSet<usize>,
+    pub(super) select_sites: BTreeMap<String, usize>,
+    pub(super) select_repeats: BTreeMap<usize, usize>,
+    pub(super) bounded_selects: BTreeMap<String, usize>,
+    pub(super) forked_selects: BTreeSet<usize>,
+    pub(super) select_targets: BTreeMap<usize, usize>,
 }
 
 #[derive(Clone, Copy)]
@@ -208,6 +217,11 @@ impl<M: Machine> PathLoops<M> {
             concrete_latch_visits: BTreeMap::new(),
             concrete_latch_ends: BTreeMap::new(),
             costly_latches: BTreeSet::new(),
+            select_sites: BTreeMap::new(),
+            select_repeats: BTreeMap::new(),
+            bounded_selects: BTreeMap::new(),
+            forked_selects: BTreeSet::new(),
+            select_targets: BTreeMap::new(),
         }
     }
 }
@@ -486,8 +500,8 @@ impl<M: Machine> Engine<M> {
                     self.path_ends = true;
                     return None;
                 }
-                Discharge::LeftThrough(exit, prefix) => {
-                    if self.repeat_round(pc, exit, &prefix, expression) {
+                Discharge::LeftThrough(exit, prefix, continues_when) => {
+                    if self.repeat_round(pc, exit, &prefix, (expression, continues_when)) {
                         return None;
                     }
                 }
@@ -664,17 +678,26 @@ impl<M: Machine> Engine<M> {
         if let Some((run_before, value_before)) = self.loops.concrete_latch_visits.insert(pc, now) {
             let closing = value_before - value;
             let per_iteration = (self.instructions_run - run_before) as i64;
-            if closing != 0 && value.signum() == closing.signum() && value % closing == 0 {
-                let remaining = value / closing;
-                if remaining.saturating_mul(per_iteration) > UNROLLING_INSTRUCTION_BUDGET
-                    || remaining as usize >= MAX_UNCONDITIONAL_REVISITS
-                {
-                    log::info!(
-                        "line {pc} would unroll {remaining} more iterations of {per_iteration} instructions, tracking it as a loop guard"
-                    );
-                    self.loops.costly_latches.insert(pc);
-                    return Some((condition, label));
-                }
+            let wraps_upward = || {
+                let modulus = 1i64.checked_shl(u32::try_from(width * 8).ok()?)?;
+                let left = modulus - value.rem_euclid(modulus);
+                (width < 8 && closing < 0 && left % closing == 0).then(|| left / -closing)
+            };
+            let remaining =
+                if closing != 0 && value.signum() == closing.signum() && value % closing == 0 {
+                    Some(value / closing)
+                } else {
+                    wraps_upward()
+                };
+            if let Some(remaining) = remaining
+                && (remaining.saturating_mul(per_iteration) > UNROLLING_INSTRUCTION_BUDGET
+                    || remaining as usize >= MAX_UNCONDITIONAL_REVISITS)
+            {
+                log::info!(
+                    "line {pc} would unroll {remaining} more iterations of {per_iteration} instructions, tracking it as a loop guard"
+                );
+                self.loops.costly_latches.insert(pc);
+                return Some((condition, label));
             }
         }
         None
@@ -742,17 +765,44 @@ impl<M: Machine> Engine<M> {
             .simplify()
             .as_i64()
         };
-        let (Some(now), Some(before)) =
-            (distance_of(expression), distance_of(&last.point.condition))
-        else {
-            return false;
+        let remaining = match (distance_of(expression), distance_of(&last.point.condition)) {
+            (Some(now), Some(before)) => {
+                let closing = before - now;
+                if closing == 0 || now.signum() != closing.signum() {
+                    return false;
+                }
+                now / closing
+            }
+            _ => {
+                let distance = generate_expression(
+                    "-",
+                    (*expression.left).clone(),
+                    (*expression.right).clone(),
+                );
+                if self.pinned_value(&distance).is_some() {
+                    return false;
+                }
+                let closing = expression_to_ast(generate_expression(
+                    "-",
+                    generate_expression(
+                        "-",
+                        (*last.point.condition.left).clone(),
+                        (*last.point.condition.right).clone(),
+                    ),
+                    generate_expression(
+                        "-",
+                        (*expression.left).clone(),
+                        (*expression.right).clone(),
+                    ),
+                ))
+                .and_then(|difference| difference.simplify().as_i64());
+                match (closing, self.bounded_guard(pc)) {
+                    (Some(closing), Some(bound)) if closing != 0 => bound / closing.abs(),
+                    _ => return false,
+                }
+            }
         };
-        let closing = before - now;
-        if closing == 0 || now.signum() != closing.signum() {
-            return false;
-        }
         let per_iteration = (self.instructions_run - last.point.instructions_run) as i64;
-        let remaining = now / closing;
         let costs_too_much = remaining.saturating_mul(per_iteration) > UNROLLING_INSTRUCTION_BUDGET
             || remaining as usize > self.revisit_cap();
         if costs_too_much {
@@ -1098,7 +1148,26 @@ impl<M: Machine> Engine<M> {
                 if decline.counts_as_failure() {
                     self.update_record(pc, |record| record.failures += 1);
                 }
+                if let Decline::WidensRegion(_, _, moved) = &decline {
+                    self.fork_selects_that_moved(moved);
+                }
                 None
+            }
+        }
+    }
+
+    fn fork_selects_that_moved(&mut self, moved: &[RegisterValue; 2]) {
+        let [entry, exit] = moved;
+        let at_entry = value_of(entry).get_abstracts();
+        let sites: Vec<usize> = value_of(exit)
+            .get_abstracts()
+            .iter()
+            .filter(|name| !at_entry.contains(name))
+            .filter_map(|name| self.loops.select_sites.get(name).copied())
+            .collect();
+        for site in sites {
+            if self.loops.forked_selects.insert(site) {
+                log::info!("line {site}: its select moves a pointer, forking it from now on");
             }
         }
     }
@@ -1113,6 +1182,9 @@ impl<M: Machine> Engine<M> {
         if let Some((branch, remaining)) = self.concretely_bounded_branch(pc, &cycle) {
             return Err(Decline::ConcretelyBounded(branch, remaining));
         }
+        if let Some(select) = self.select_turned_on(&cycle) {
+            return Err(Decline::SelectTurned(select));
+        }
         let mut observation = self.observe(pc, expression, &cycle)?;
         let guard = observation.guard.clone();
         let expression = &guard;
@@ -1123,6 +1195,35 @@ impl<M: Machine> Engine<M> {
         self.loops.attempts.insert(pc, attempt);
         self.justify_facts(pc, expression, &cycle, &mut draft.summary)?;
         self.install(pc, depth, &cycle, observation, draft, confined)
+    }
+
+    fn select_shapes_the_loop(&self, loop_pc: usize, select_pc: usize) -> bool {
+        if !self.select_history.contains(&select_pc) {
+            return false;
+        }
+        if self.loops.forked_selects.contains(&select_pc) {
+            return true;
+        }
+        self.loops
+            .select_targets
+            .get(&select_pc)
+            .is_none_or(|selected| !self.dead_after(loop_pc).contains(selected))
+    }
+
+    fn select_turned_on(&self, cycle: &Cycle<M::LoopLanes>) -> Option<usize> {
+        cycle.walked().iter().find_map(|record| {
+            let pc = record.point.pc;
+            if !self.select_shapes_the_loop(cycle.previous.pc, pc) {
+                return None;
+            }
+            let steady = cycle
+                .before()
+                .iter()
+                .rev()
+                .find(|earlier| earlier.point.pc == pc)
+                .is_some_and(|earlier| earlier.taken == record.taken);
+            (!steady).then_some(pc)
+        })
     }
 
     fn locate_cycle(
@@ -1349,10 +1450,12 @@ impl<M: Machine> Engine<M> {
                 });
             }
         }
+        let dead_at_the_branch = self.dead_after(pc);
         if let Some((i, _)) = attempt.invariants.iter().enumerate().find(|(i, inv)| {
             matches!(inv, LoopInvariant::Unknown)
                 && self.computer.points_into_region(&observation.current.0[*i])
                 && confined.iter().all(|kept| kept.register != *i)
+                && !dead_at_the_branch.contains(i)
         }) {
             return Err(Decline::WidensRegion(
                 attempt.id,
@@ -1515,6 +1618,15 @@ impl<M: Machine> Engine<M> {
                 ),
             ),
         );
+        let forked_selects: Vec<(usize, bool)> = branches_walked(pc, cycle.walked())
+            .iter()
+            .map(|record| (record.point.pc, record.taken))
+            .filter(|(at, _)| {
+                self.select_shapes_the_loop(pc, *at)
+                    && summary.exits.iter().all(|(exit, _)| exit != at)
+            })
+            .collect();
+        summary.exits.extend(forked_selects);
         let continuing_now = if branch_decision {
             expression.clone()
         } else {
@@ -1853,24 +1965,35 @@ impl<M: Machine> Engine<M> {
             .collect();
         {
             for (i, invariant) in summary.invariants.iter().enumerate() {
-                let stepped = matches!(
-                    invariant,
-                    LoopInvariant::Linear(AbstractExpression::Immediate(_))
-                        | LoopInvariant::AtMost(_)
-                        | LoopInvariant::Ranged(..)
-                ) || (matches!(invariant, LoopInvariant::Unknown)
-                    && leaders.contains(&i)
-                    && !self.computer.carries_region(&current_state.0[i]));
+                let steps_down_symbolically = matches!(invariant, LoopInvariant::NonIncreasing)
+                    || matches!(
+                        invariant,
+                        LoopInvariant::Linear(step)
+                            if !matches!(step, AbstractExpression::Immediate(_))
+                                && self.step_bounds(step).is_some_and(|(_, high)| high <= 0)
+                    );
+                let stepped = steps_down_symbolically
+                    || matches!(
+                        invariant,
+                        LoopInvariant::Linear(AbstractExpression::Immediate(_))
+                            | LoopInvariant::AtMost(_)
+                            | LoopInvariant::Ranged(..)
+                    )
+                    || (matches!(invariant, LoopInvariant::Unknown)
+                        && leaders.contains(&i)
+                        && !self.computer.carries_region(&current_state.0[i]));
                 if !stepped
                     || unconfinable.contains(&i)
                     || confined.iter().any(|kept| kept.register == i)
                 {
                     continue;
                 }
-                let counts_down = matches!(
-                    invariant,
-                    LoopInvariant::Linear(AbstractExpression::Immediate(step)) if *step < 0
-                ) || matches!(invariant, LoopInvariant::Ranged(_, high) if *high <= 0)
+                let counts_down = steps_down_symbolically
+                    || matches!(
+                        invariant,
+                        LoopInvariant::Linear(AbstractExpression::Immediate(step)) if *step < 0
+                    )
+                    || matches!(invariant, LoopInvariant::Ranged(_, high) if *high <= 0)
                     || (matches!(invariant, LoopInvariant::Unknown) && leaders.contains(&i));
                 if !self.computer.carries_region(&current_state.0[i]) {
                     let zero = AbstractExpression::Immediate(0);
@@ -2012,10 +2135,18 @@ impl<M: Machine> Engine<M> {
         let counter = LoopCounter::for_loop(id);
         let mut cell_ties: Vec<(MemoryCell, usize)> = Vec::new();
         let untied_cells = self.record_at(pc, |record| record.untied_cells.clone());
+        let journal = self.computer.write_journal();
+        let created_this_cycle: BTreeSet<MemoryCell> =
+            cells_written(&journal[cycle.previous.journal_len.min(journal.len())..])
+                .into_iter()
+                .filter(|(_, before)| before.kind == RegisterKind::Number && before.base.is_none())
+                .map(|(cell, _)| cell)
+                .collect();
         for (index, (cell, invariant)) in cells.iter().enumerate() {
             let stored = self.computer.cell_content(cell);
             let holding_register = (*invariant != LoopInvariant::Fixed
                 && !untied_cells.contains(cell)
+                && !created_this_cycle.contains(cell)
                 && stored.kind == RegisterKind::RegisterBase)
                 .then(|| {
                     registers_before_summary
@@ -2131,8 +2262,25 @@ impl<M: Machine> Engine<M> {
         previous: &MachineState,
     ) -> bool {
         let tested = registers_in(condition);
-        self.computer
-            .get_state()
+        let state = self.computer.get_state();
+        let changed_sides = state
+            .0
+            .iter()
+            .zip(previous.0.iter())
+            .filter(|(now, before)| tested.contains(now) && now != before)
+            .count();
+        let respilled_walker = |now: &RegisterValue, before: &RegisterValue| {
+            let known: BTreeSet<String> = before.expression().get_abstracts().into_iter().collect();
+            changed_sides == 1
+                && now.kind == RegisterKind::RegisterBase
+                && before.kind == RegisterKind::RegisterBase
+                && now
+                    .expression()
+                    .get_abstracts()
+                    .iter()
+                    .all(|name| known.contains(name))
+        };
+        state
             .0
             .iter()
             .zip(previous.0.iter())
@@ -2141,26 +2289,48 @@ impl<M: Machine> Engine<M> {
                 self.computer.loaded(i)
                     && tested.contains(now)
                     && (now != before || (now.kind == RegisterKind::Number && now.base.is_none()))
+                    && !respilled_walker(now, before)
             })
     }
 
     fn proven_upper_bound(&self, register: &RegisterValue) -> Option<i64> {
         let value = value_of(register);
         let word = is_narrowed(&value).then_some((1i64 << 32) - 1);
-        [upper_bound_of(&value), word]
+        let at_most = |bound: i64| {
+            self.proves(AbstractComparison::new(
+                "<=",
+                value.clone(),
+                AbstractExpression::Immediate(bound),
+            ))
+        };
+        if !self.proves(AbstractComparison::new(
+            ">=",
+            value.clone(),
+            AbstractExpression::Immediate(0),
+        )) {
+            return None;
+        }
+        if let Some(bound) = [upper_bound_of(&value), word]
             .into_iter()
             .flatten()
-            .find(|bound| {
-                self.proves(AbstractComparison::new(
-                    ">=",
-                    value.clone(),
-                    AbstractExpression::Immediate(0),
-                )) && self.proves(AbstractComparison::new(
-                    "<=",
-                    value.clone(),
-                    AbstractExpression::Immediate(*bound),
-                ))
-            })
+            .find(|bound| at_most(*bound))
+        {
+            return Some(bound);
+        }
+        let all_ones = |bits: u32| (1i64 << bits) - 1;
+        if !at_most(all_ones(62)) {
+            return None;
+        }
+        let (mut too_few, mut enough) = (0u32, 62u32);
+        while enough - too_few > 1 {
+            let middle = (too_few + enough) / 2;
+            if at_most(all_ones(middle)) {
+                enough = middle;
+            } else {
+                too_few = middle;
+            }
+        }
+        Some(all_ones(enough))
     }
 
     fn bound_geometric_walks(
@@ -2192,8 +2362,8 @@ impl<M: Machine> Engine<M> {
                 widened,
                 AbstractExpression::Immediate(bound),
             ));
-            if continues_while_nonzero(continuing_now, &current.0[i], bound)
-                && let Some(divisions) = divisions_to_zero(bound, *divisor)
+            if let Some(floor) = continues_while_above(continuing_now, &current.0[i], bound)
+                && let Some(divisions) = divisions_to_zero(bound / (floor + 1), *divisor)
             {
                 log::info!("{} leaves within {divisions} divisions of x{i}", summary.id);
                 summary.facts.push(AbstractComparison::new(
@@ -2268,6 +2438,27 @@ impl<M: Machine> Engine<M> {
         None
     }
 
+    fn symbolic_multiple(
+        &self,
+        step: &AbstractExpression,
+        unit: &AbstractExpression,
+    ) -> Option<i64> {
+        let step_term = expression_to_ast(step.clone())?;
+        let unit_term = expression_to_ast(unit.clone())?;
+        let nonzero = unit_term.eq(ast::Int::from_i64(0)).not();
+        if self.computer.solver().check_timed(&[nonzero]) != SatResult::Sat {
+            return None;
+        }
+        let model = self.computer.solver().get_model()?;
+        let step_value = model.eval(&step_term, true)?.as_i64()?;
+        let unit_value = model.eval(&unit_term, true)?.as_i64()?;
+        if unit_value == 0 || step_value % unit_value != 0 {
+            return None;
+        }
+        let multiple = step_value / unit_value;
+        (multiple != 0 && multiple != 1 && multiple != -1).then_some(multiple)
+    }
+
     fn pinned_value(&self, e: &AbstractExpression) -> Option<i64> {
         let term = expression_to_ast(e.clone())?;
         let mut assuming = self.computer.select_assumptions(e);
@@ -2318,6 +2509,34 @@ impl<M: Machine> Engine<M> {
         })
     }
 
+    fn shared_stride(
+        &self,
+        before: &RegisterValue,
+        after: &RegisterValue,
+        bound: i64,
+    ) -> Option<(i64, i64)> {
+        const WIDEST_STRIDE_BITS: u32 = 8;
+        let (was, is) = (value_of(before), value_of(after));
+        if !is_translatable(&was) || !is_translatable(&is) {
+            return None;
+        }
+        (1..=WIDEST_STRIDE_BITS)
+            .rev()
+            .map(|bits| 1i64 << bits)
+            .filter(|&modulus| modulus <= bound)
+            .find_map(|modulus| {
+                let residue_of = |value: &AbstractExpression| {
+                    self.pinned_value(&generate_expression(
+                        "%",
+                        value.clone(),
+                        AbstractExpression::Immediate(modulus),
+                    ))
+                };
+                let residue = residue_of(&was)?;
+                (residue_of(&is) == Some(residue)).then_some((modulus, residue))
+            })
+    }
+
     fn bound_values(
         &self,
         pc: usize,
@@ -2332,6 +2551,15 @@ impl<M: Machine> Engine<M> {
             .enumerate()
             .map(|(i, (invariant, (before, after)))| match invariant {
                 LoopInvariant::Unknown
+                    if before.kind != RegisterKind::Number
+                        && after.kind != RegisterKind::Number
+                        && wrapping_step(&value_of(before), &value_of(after)).is_some() =>
+                {
+                    let (step, modulus) = wrapping_step(&value_of(before), &value_of(after))
+                        .expect("checked in the guard");
+                    LoopInvariant::Wrapping(step, modulus)
+                }
+                LoopInvariant::Unknown
                     if !unstable.contains(&i)
                         && before.kind != RegisterKind::Number
                         && after.kind != RegisterKind::Number
@@ -2340,7 +2568,13 @@ impl<M: Machine> Engine<M> {
                     self.value_bound(before)
                         .zip(self.value_bound(after))
                         .map_or(LoopInvariant::Unknown, |(was, is)| {
-                            LoopInvariant::Within(was.max(is))
+                            let bound = was.max(is);
+                            match self.shared_stride(before, after, bound) {
+                                Some((modulus, residue)) => {
+                                    LoopInvariant::Strided(bound, modulus, residue)
+                                }
+                                None => LoopInvariant::Within(bound),
+                            }
                         })
                 }
                 other => other.clone(),
@@ -2419,6 +2653,15 @@ impl<M: Machine> Engine<M> {
             .into_iter()
             .map(|invariant| {
                 if let LoopInvariant::Linear(step) = &invariant
+                    && (differs_between_wraps(step)
+                        || step
+                            .get_abstracts()
+                            .iter()
+                            .any(|symbol| symbol.starts_with(crate::x86::computer::BIT_SCAN)))
+                {
+                    return LoopInvariant::Unknown;
+                }
+                if let LoopInvariant::Linear(step) = &invariant
                     && let Some(value) = pinned_step(step)
                 {
                     return LoopInvariant::Linear(AbstractExpression::Immediate(value));
@@ -2436,11 +2679,15 @@ impl<M: Machine> Engine<M> {
     ) -> LoopInvariant {
         match invariant {
             LoopInvariant::Linear(step)
-                if step
-                    .get_abstracts()
-                    .iter()
-                    .any(|symbol| finished_counter(symbol)) =>
+                if differs_between_wraps(&step)
+                    || step
+                        .get_abstracts()
+                        .iter()
+                        .any(|symbol| finished_counter(symbol)) =>
             {
+                LoopInvariant::Unknown
+            }
+            LoopInvariant::Linear(step) if differs_by_fresh_selects(&step, known) => {
                 LoopInvariant::Unknown
             }
             LoopInvariant::Linear(step)
@@ -2464,30 +2711,28 @@ impl<M: Machine> Engine<M> {
         if let Some(range) = unsigned_range(step) {
             return Some(range);
         }
-        if step.size() > MAX_STEP_BOUND_NODES {
+        if step.size() > MAX_STEP_BOUND_NODES || multiplies_unknowns(step) {
             return None;
         }
         let upper = |value: &AbstractExpression| {
-            let at_most = |bound: i64| {
-                self.proves_quietly_within(
-                    AbstractComparison::new(
-                        "<=",
-                        value.clone(),
-                        AbstractExpression::Immediate(bound),
-                    ),
-                    STEP_BOUND_RESOURCE_LIMIT,
-                )
+            let at_most = |bound: i64| match self.decides_quietly_within(
+                AbstractComparison::new("<=", value.clone(), AbstractExpression::Immediate(bound)),
+                STEP_BOUND_RESOURCE_LIMIT,
+            ) {
+                SatResult::Unsat => Some(true),
+                SatResult::Sat => Some(false),
+                SatResult::Unknown => None,
             };
-            if !at_most(REACH) {
+            if !at_most(REACH)? {
                 return None;
             }
             let (mut low, mut high) = (-REACH, REACH);
-            if at_most(low) {
+            if at_most(low)? {
                 return None;
             }
             while low + 1 < high {
                 let middle = low + (high - low) / 2;
-                if at_most(middle) {
+                if at_most(middle)? {
                     high = middle;
                 } else {
                     low = middle;
@@ -3511,9 +3756,20 @@ impl<M: Machine> Engine<M> {
         register: usize,
         returning_ends_the_function: bool,
     ) -> bool {
+        self.is_overwritten_along_from(
+            starts.into_iter().map(|pc| (pc, Vec::new())).collect(),
+            register,
+            returning_ends_the_function,
+        )
+    }
+
+    fn is_overwritten_along_from(
+        &self,
+        mut pending: Vec<(usize, Vec<usize>)>,
+        register: usize,
+        returning_ends_the_function: bool,
+    ) -> bool {
         let mut seen = BTreeSet::new();
-        let mut pending: Vec<(usize, Vec<usize>)> =
-            starts.into_iter().map(|pc| (pc, Vec::new())).collect();
         if pending.is_empty() {
             return false;
         }
@@ -3931,15 +4187,10 @@ impl<M: Machine> Engine<M> {
 
     fn settled_select(&self, name: &str) -> Option<AbstractExpression> {
         let (condition, taken, skipped) = self.computer.select_definitions().get(name)?;
-        let holds = comparison_to_ast(condition.clone())?;
-        let settled = if self
-            .computer
-            .solver()
-            .check_timed(std::slice::from_ref(&holds))
-            == SatResult::Unsat
-        {
+        comparison_to_ast(condition.clone())?;
+        let settled = if self.proves_quietly_within(condition.not(), STEP_BOUND_RESOURCE_LIMIT) {
             skipped
-        } else if self.computer.solver().check_timed(&[holds.not()]) == SatResult::Unsat {
+        } else if self.proves_quietly_within(condition.clone(), STEP_BOUND_RESOURCE_LIMIT) {
             taken
         } else {
             return None;
@@ -4315,9 +4566,13 @@ impl<M: Machine> Engine<M> {
     }
 
     fn proves_quietly_within(&self, fact: AbstractComparison, limit: u32) -> bool {
+        self.decides_quietly_within(fact, limit) == SatResult::Unsat
+    }
+
+    fn decides_quietly_within(&self, fact: AbstractComparison, limit: u32) -> SatResult {
         let mut assumptions = self.select_definitions_in(&fact);
         let Some(negated) = comparison_to_ast(fact.not()) else {
-            return false;
+            return SatResult::Unknown;
         };
         assumptions.push(negated);
         let mut bounded = Params::new();
@@ -4327,10 +4582,10 @@ impl<M: Machine> Engine<M> {
         let mut unbounded = Params::new();
         unbounded.set_u32("rlimit", 0);
         self.computer.solver().set_params(&unbounded);
-        result == SatResult::Unsat
+        result
     }
 
-    fn proves_with_selects(&self, fact: AbstractComparison) -> bool {
+    pub(super) fn proves_with_selects(&self, fact: AbstractComparison) -> bool {
         let mut assumptions = self.select_definitions_in(&fact);
         let Some(negated) = comparison_to_ast(fact.clone().not()) else {
             return false;
@@ -4596,7 +4851,7 @@ impl<M: Machine> Engine<M> {
         pc: usize,
         exit: usize,
         prefix: &[(AbstractComparison, bool)],
-        expression: &mut AbstractComparison,
+        (expression, continues_when): (&mut AbstractComparison, bool),
     ) -> bool {
         let _resolving = profile::enter(Phase::LoopResolution);
         let current = self.computer.get_state();
@@ -4618,7 +4873,7 @@ impl<M: Machine> Engine<M> {
             return false;
         };
         if let Some(generalization) = &entry.generalization {
-            if self.round_covers(&entry.state, &current, generalization) {
+            if self.round_covers(&entry.state, &current, generalization, expression) {
                 log::info!(
                     "round at line {pc} through line {exit} is covered by its generalization"
                 );
@@ -4635,7 +4890,13 @@ impl<M: Machine> Engine<M> {
             );
             return false;
         }
-        let entry = match self.generalize_round(&entry.state, &current, prefix, expression) {
+        let entry = match self.generalize_round(
+            pc,
+            &entry.state,
+            &current,
+            prefix,
+            (expression, continues_when),
+        ) {
             Some((state, generalization)) => {
                 log::info!("round at line {pc} through line {exit} generalized");
                 RoundEntry {
@@ -4656,10 +4917,11 @@ impl<M: Machine> Engine<M> {
 
     fn generalize_round(
         &mut self,
+        pc: usize,
         previous: &MachineState,
         current: &MachineState,
         prefix: &[(AbstractComparison, bool)],
-        expression: &mut AbstractComparison,
+        (expression, continues_when): (&mut AbstractComparison, bool),
     ) -> Option<(MachineState, Generalization)> {
         let invariants = self.pin_steps(&drift_of_registers(&previous.0, &current.0));
         let (stack_pointer, _) = self.computer.stack_pointer_at_return();
@@ -4673,14 +4935,25 @@ impl<M: Machine> Engine<M> {
             log::info!("round declined: the stack pointer moved between visits");
             return None;
         }
-        let pointer_steps: Vec<&AbstractExpression> = invariants
-            .iter()
-            .zip(current.0.iter())
-            .filter_map(|(invariant, register)| match invariant {
-                LoopInvariant::Linear(step) if register.base.is_some() => Some(step),
-                _ => None,
-            })
-            .collect();
+        let linear_steps = |pointers_only: bool| -> Vec<&AbstractExpression> {
+            invariants
+                .iter()
+                .zip(current.0.iter())
+                .filter_map(|(invariant, register)| match invariant {
+                    LoopInvariant::Linear(step)
+                        if register.base.is_some()
+                            && (!pointers_only || self.computer.carries_region(register)) =>
+                    {
+                        Some(step)
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        let pointer_steps = match linear_steps(true) {
+            steps if steps.is_empty() => linear_steps(false),
+            steps => steps,
+        };
         let first_step = (*pointer_steps.first()?).clone();
         let common_divisor = pointer_steps
             .iter()
@@ -4705,6 +4978,46 @@ impl<M: Machine> Engine<M> {
             }
             unit = negate_step(unit);
         }
+        let mut signs = self.round_multiples(&invariants, &current.0, &unit);
+        let unsettled = |signs: &[Option<i64>]| {
+            signs
+                .iter()
+                .zip(invariants.iter())
+                .filter(|(sign, invariant)| {
+                    sign.is_none() && matches!(invariant, LoopInvariant::Linear(_))
+                })
+                .count()
+        };
+        if unsettled(&signs) > 0 {
+            let mut alternatives: Vec<AbstractExpression> = Vec::new();
+            for (invariant, register) in invariants.iter().zip(current.0.iter()) {
+                let LoopInvariant::Linear(step) = invariant else {
+                    continue;
+                };
+                if register.base.is_none() || *step == unit || alternatives.contains(step) {
+                    continue;
+                }
+                if self.proves(AbstractComparison::new(">=", step.clone(), zero.clone())) {
+                    alternatives.push(step.clone());
+                } else if self.proves(AbstractComparison::new("<=", step.clone(), zero.clone())) {
+                    alternatives.push(negate_step(step.clone()));
+                }
+            }
+            for alternative in alternatives {
+                if self.proves(AbstractComparison::new(
+                    "==",
+                    alternative.clone(),
+                    zero.clone(),
+                )) {
+                    continue;
+                }
+                let candidate = self.round_multiples(&invariants, &current.0, &alternative);
+                if unsettled(&candidate) < unsettled(&signs) {
+                    signs = candidate;
+                    unit = alternative;
+                }
+            }
+        }
         let counter = LoopCounter::for_loop(self.allocate_loop_id());
         let progress = counter.expression();
         let mut updates = Vec::new();
@@ -4715,31 +5028,7 @@ impl<M: Machine> Engine<M> {
             if *invariant == LoopInvariant::Fixed {
                 continue;
             }
-            let sign = match (invariant, &register.base) {
-                (LoopInvariant::Linear(step), Some(base)) if !is_narrowed(base) => {
-                    let multiple = match (step, &unit) {
-                        (AbstractExpression::Immediate(s), AbstractExpression::Immediate(u))
-                            if *u != 0 && *s != 0 && s % u == 0 && s / u != 1 && s / u != -1 =>
-                        {
-                            Some(s / u)
-                        }
-                        _ => None,
-                    };
-                    [1, -1].into_iter().chain(multiple).find(|sign| {
-                        self.proves(AbstractComparison::new(
-                            "==",
-                            step.clone(),
-                            generate_expression(
-                                "*",
-                                AbstractExpression::Immediate(*sign),
-                                unit.clone(),
-                            ),
-                        ))
-                    })
-                }
-                _ => None,
-            };
-            match sign {
+            match signs[i] {
                 Some(sign) => {
                     let shift = generate_expression(
                         "*",
@@ -4771,6 +5060,34 @@ impl<M: Machine> Engine<M> {
         }
         if steps.is_empty() {
             return None;
+        }
+        let tied_while_staying = self.tie_free_registers_while_staying(
+            (pc, current),
+            &steps,
+            &free_registers,
+            (expression, continues_when),
+        );
+        for tie in &tied_while_staying {
+            let leader = updates
+                .iter()
+                .find(|(j, _)| *j == tie.leader)
+                .map(|(_, value)| value.clone())?;
+            let tied = RegisterValue {
+                offset: leader.offset + tie.offset,
+                ..leader
+            };
+            for (j, value) in updates.iter_mut() {
+                if *j == tie.register {
+                    *value = tied.clone();
+                }
+            }
+            free_registers.retain(|&j| j != tie.register);
+            log::info!(
+                "x{} follows x{} at offset {} while the round continues",
+                tie.register,
+                tie.leader,
+                tie.offset
+            );
         }
         log::info!(
             "{} round unit {unit}: multiples {steps:?}, free {free_registers:?}",
@@ -4814,6 +5131,12 @@ impl<M: Machine> Engine<M> {
             .map(|(i, _)| *i)
             .filter(|&i| self.proves(at_least_zero(&current.0[i])))
             .collect();
+        let floors: Vec<(usize, i64)> = steps
+            .iter()
+            .filter(|(_, sign)| *sign < 0)
+            .filter_map(|&(i, _)| Some((i, self.proven_floor(&current.0[i])?)))
+            .filter(|&(i, floor)| floor > 0 || !nonnegative.contains(&i))
+            .collect();
         let progresses = comparison_to_ast(AbstractComparison::new(">=", progress, zero))?;
         self.computer.solver().assert(progresses);
         for guard in guards
@@ -4830,6 +5153,11 @@ impl<M: Machine> Engine<M> {
                 self.computer.solver().assert(stays);
             }
         }
+        for &(i, floor) in &floors {
+            if let Some(stays) = comparison_to_ast(at_least(&self.computer.register_at(i), floor)) {
+                self.computer.solver().assert(stays);
+            }
+        }
         self.computer.set_flags(flags);
         *expression = condition;
         Some((
@@ -4841,8 +5169,130 @@ impl<M: Machine> Engine<M> {
                 free_flags,
                 nonnegative,
                 guards,
+                tied_while_staying,
+                floors,
             },
         ))
+    }
+
+    fn round_multiples(
+        &self,
+        invariants: &[LoopInvariant],
+        registers: &[RegisterValue],
+        unit: &AbstractExpression,
+    ) -> Vec<Option<i64>> {
+        invariants
+            .iter()
+            .zip(registers.iter())
+            .map(|(invariant, register)| match (invariant, &register.base) {
+                (LoopInvariant::Linear(step), Some(base)) if !is_narrowed(base) => {
+                    let multiple = match (step, unit) {
+                        (AbstractExpression::Immediate(s), AbstractExpression::Immediate(u))
+                            if *u != 0 && *s != 0 && s % u == 0 && s / u != 1 && s / u != -1 =>
+                        {
+                            Some(s / u)
+                        }
+                        (AbstractExpression::Immediate(_), AbstractExpression::Immediate(_)) => {
+                            None
+                        }
+                        _ => self.symbolic_multiple(step, unit),
+                    };
+                    [1, -1].into_iter().chain(multiple).find(|sign| {
+                        self.proves(AbstractComparison::new(
+                            "==",
+                            step.clone(),
+                            generate_expression(
+                                "*",
+                                AbstractExpression::Immediate(*sign),
+                                unit.clone(),
+                            ),
+                        ))
+                    })
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn proven_floor(&self, register: &RegisterValue) -> Option<i64> {
+        const DEEPEST_FLOOR: i64 = -(1 << 20);
+        const HIGHEST_FLOOR: i64 = 1 << 20;
+        let value = value_of(register);
+        let at_least_bound = |bound: i64| self.proves(at_least(register, bound));
+        if !is_translatable(&value) || !at_least_bound(DEEPEST_FLOOR) {
+            return None;
+        }
+        let (mut proven, mut unproven) = if at_least_bound(0) {
+            (0, HIGHEST_FLOOR)
+        } else {
+            (DEEPEST_FLOOR, 0i64)
+        };
+        while unproven - proven > 1 {
+            let middle = proven + (unproven - proven) / 2;
+            if at_least_bound(middle) {
+                proven = middle;
+            } else {
+                unproven = middle;
+            }
+        }
+        Some(proven)
+    }
+
+    fn tie_free_registers_while_staying(
+        &self,
+        (pc, current): (usize, &MachineState),
+        steps: &[(usize, i64)],
+        free_registers: &[usize],
+        (guard, continues_when): (&AbstractComparison, bool),
+    ) -> Vec<TiedWhileStaying> {
+        let mut ties = Vec::new();
+        for &register in free_registers {
+            if register >= M::Instruction::TRACKED_REGISTERS
+                || !self.computer.carries_region(&current.0[register])
+                || !self.dead_when_leaving(pc, continues_when, register)
+            {
+                continue;
+            }
+            let tie = steps.iter().find_map(|&(leader, _)| {
+                if !self.computer.carries_region(&current.0[leader]) {
+                    return None;
+                }
+                let apart = generate_expression(
+                    "-",
+                    value_of(&current.0[register]),
+                    value_of(&current.0[leader]),
+                );
+                if !is_translatable(&apart) || apart.size() > MAX_EXPRESSION_NODES {
+                    return None;
+                }
+                let offset = self
+                    .while_staying(guard, continues_when, |engine| engine.pinned_value(&apart))?;
+                Some(TiedWhileStaying {
+                    register,
+                    leader,
+                    offset,
+                    continues_when,
+                })
+            });
+            ties.extend(tie);
+        }
+        ties
+    }
+
+    fn dead_when_leaving(&self, pc: usize, continues_when: bool, register: usize) -> bool {
+        let Some(successors) = self.static_successors(pc) else {
+            return false;
+        };
+        let [target, fallthrough] = successors.as_slice() else {
+            return false;
+        };
+        let leaving = if continues_when {
+            *fallthrough
+        } else {
+            *target
+        };
+        let return_sites: Vec<usize> = self.suspended.iter().map(|call| call.resume).collect();
+        self.is_overwritten_along_from(vec![(leaving, return_sites)], register, true)
     }
 
     pub(super) fn round_covers(
@@ -4850,11 +5300,28 @@ impl<M: Machine> Engine<M> {
         generalized: &MachineState,
         next: &MachineState,
         generalization: &Generalization,
+        guard: &AbstractComparison,
     ) -> bool {
         let _resolving = profile::enter(Phase::LoopResolution);
         let Some(&(first, sign)) = generalization.steps.first() else {
             return false;
         };
+        let ties_hold = generalization.tied_while_staying.iter().all(|tie| {
+            self.while_staying(guard, tie.continues_when, |engine| {
+                engine.proves_with_selects(AbstractComparison::new(
+                    "==",
+                    generate_expression(
+                        "-",
+                        value_of(&next.0[tie.register]),
+                        value_of(&next.0[tie.leader]),
+                    ),
+                    AbstractExpression::Immediate(tie.offset),
+                ))
+            })
+        });
+        if !ties_hold {
+            return false;
+        }
         let moved =
             |i: usize| generate_expression("-", value_of(&next.0[i]), value_of(&generalized.0[i]));
         let shift = match sign {
@@ -4877,7 +5344,12 @@ impl<M: Machine> Engine<M> {
             return false;
         }
         let registers = (0..generalized.0.len()).all(|i| {
-            if generalization.free_registers.contains(&i) {
+            if generalization.free_registers.contains(&i)
+                || generalization
+                    .tied_while_staying
+                    .iter()
+                    .any(|tie| tie.register == i)
+            {
                 return true;
             }
             match generalization.steps.iter().find(|(j, _)| *j == i) {
@@ -4903,6 +5375,10 @@ impl<M: Machine> Engine<M> {
                 .nonnegative
                 .iter()
                 .all(|&i| self.proves(at_least_zero(&next.0[i])))
+            || !generalization
+                .floors
+                .iter()
+                .all(|&(i, floor)| self.proves(at_least(&next.0[i], floor)))
             || !generalization.guards.iter().all(|guard| {
                 self.implied(&comparison_with_counter_at(
                     guard,
@@ -4972,16 +5448,27 @@ impl<M: Machine> Engine<M> {
                 .iter()
                 .map(|record| (record.point.condition.clone(), record.taken))
                 .collect();
+            let leaving = self.jump_history[since + index].point.condition.clone();
+            let left_by = self.jump_history[since + index].taken;
+            let mut walked: BTreeSet<usize> = self.jump_history[since..]
+                .iter()
+                .map(|record| record.point.pc)
+                .collect();
+            walked.insert(active.pc);
             self.loops.active.pop();
             self.release_loop(&active);
             self.jump_history
-                .retain(|record| record.point.pc != active.pc);
+                .retain(|record| !walked.contains(&record.point.pc));
+            self.add_constraint(leaving, left_by);
+            for (condition, taken) in &prefix {
+                self.add_constraint(condition.clone(), *taken);
+            }
             log::info!(
                 "{} at line {} left through line {exit_pc} and re-entered",
                 active.id,
                 active.pc
             );
-            return Discharge::LeftThrough(exit_pc, prefix);
+            return Discharge::LeftThrough(exit_pc, prefix, active.entry_decision);
         }
 
         let mut active = active;
@@ -5001,7 +5488,9 @@ impl<M: Machine> Engine<M> {
             engine.resolve_selects(&mut before, &mut settlements);
             engine.resolve_selects(&mut after, &mut settlements);
         });
-        let mut observed = self.pin_steps(&invariant_of_registers(&before.0, &after.0));
+        let mut observed = self.pin_steps(
+            &self.demote_varying_steps(invariant_of_registers(&before.0, &after.0), &before.0),
+        );
         let tested: Vec<AbstractComparison> = self.jump_history[since..]
             .iter()
             .map(|record| record.point.condition.clone())
@@ -5166,7 +5655,14 @@ impl<M: Machine> Engine<M> {
         }
         self.loops.attempts.remove(&active.pc);
         self.rebuild_scopes(above);
-        if self.computer.solver().check_timed(&[]) == SatResult::Unsat {
+        let mut bounded = Params::new();
+        bounded.set_u32("rlimit", OBLIGATION_RESOURCE_LIMIT);
+        self.computer.solver().set_params(&bounded);
+        let exit_feasibility = self.computer.solver().check_timed(&[]);
+        let mut unbounded = Params::new();
+        unbounded.set_u32("rlimit", 0);
+        self.computer.solver().set_params(&unbounded);
+        if exit_feasibility == SatResult::Unsat {
             log::info!(
                 "{} at line {} has no feasible exit on this path",
                 active.id,
@@ -5187,7 +5683,7 @@ impl<M: Machine> Engine<M> {
             .loops
             .closed_counters
             .last()
-            .filter(|(closed, values)| closed == counter && values.len() > 1)
+            .filter(|(closed, values)| closed == counter && !values.is_empty())
         else {
             return;
         };
@@ -5388,12 +5884,14 @@ impl<M: Machine> Engine<M> {
             log::info!("{} a widened load left its width", active.id);
             broken.push(Obligation::Confined(register));
         }
-        let escaped: Vec<usize> = active
-            .confined
-            .iter()
-            .filter(|confinement| !self.stays_confined(confinement, current))
-            .map(|confinement| confinement.register)
-            .collect();
+        let escaped: Vec<usize> = self.while_staying(expression, active.entry_decision, |engine| {
+            active
+                .confined
+                .iter()
+                .filter(|confinement| !engine.stays_confined(confinement, current))
+                .map(|confinement| confinement.register)
+                .collect()
+        });
         if !escaped.is_empty() {
             log::info!("{} a confined pointer left its region", active.id);
         }
@@ -5589,6 +6087,76 @@ fn relative_to_leader(
         AbstractExpression::Immediate(_) => Some(e.clone()),
         _ => None,
     }
+}
+
+fn multiplies_unknowns(e: &AbstractExpression) -> bool {
+    match e {
+        AbstractExpression::Expression(op, left, right) => {
+            let symbolic = |side: &AbstractExpression| !side.get_abstracts().is_empty();
+            (op == "*" && symbolic(left) && symbolic(right))
+                || multiplies_unknowns(left)
+                || multiplies_unknowns(right)
+        }
+        AbstractExpression::Register(register) => {
+            register.base.as_ref().is_some_and(multiplies_unknowns)
+        }
+        _ => false,
+    }
+}
+
+fn differs_between_wraps(step: &AbstractExpression) -> bool {
+    let structurally = match step {
+        AbstractExpression::Expression(op, left, right) if op == "-" => {
+            left.applies("%") && right.applies("%")
+        }
+        AbstractExpression::Expression(op, left, right) if op == "+" => {
+            differs_between_wraps(left) || differs_between_wraps(right)
+        }
+        _ => false,
+    };
+    structurally || shifted_remainders(step)
+}
+
+fn shifted_remainders(step: &AbstractExpression) -> bool {
+    let Some(affine) = Affine::of(step) else {
+        return false;
+    };
+    let remainders: Vec<(&AbstractExpression, &AbstractExpression)> = affine
+        .terms
+        .iter()
+        .filter_map(|(atom, _)| match atom {
+            AbstractExpression::Expression(op, inner, divisor) if op == "%" => {
+                Some((&**inner, &**divisor))
+            }
+            _ => None,
+        })
+        .collect();
+    remainders.iter().enumerate().any(|(i, (inner, divisor))| {
+        remainders[i + 1..].iter().any(|(other, other_divisor)| {
+            divisor == other_divisor
+                && Affine::of(inner)
+                    .zip(Affine::of(other))
+                    .and_then(|(a, b)| a.combine(&b, -1))
+                    .is_some_and(|difference| difference.terms.is_empty())
+        })
+    })
+}
+
+fn differs_by_fresh_selects(step: &AbstractExpression, known: &BTreeSet<String>) -> bool {
+    let selects: Vec<String> = step
+        .get_abstracts()
+        .into_iter()
+        .filter(|symbol| {
+            symbol
+                .rsplit_once('_')
+                .is_some_and(|(stem, number)| stem == "select" && !number.is_empty())
+        })
+        .collect();
+    selects
+        .iter()
+        .filter(|symbol| !known.contains(*symbol))
+        .count()
+        >= 2
 }
 
 fn is_fresh_symbol(symbol: &str) -> bool {

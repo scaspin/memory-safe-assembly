@@ -7,6 +7,10 @@ const PROOF_RESOURCE_LIMIT: u32 = 20_000_000;
 type Step = Result<ExecuteReturnType<Operand>, String>;
 
 const WIDEST_LOWEST_BIT_CASE: i64 = 62;
+const MAX_LOWEST_BIT_SPLIT: usize = 4;
+pub const BIT_SCAN: &str = "bit_scan";
+
+const MAX_STACK_POINTER_CASES: usize = 16;
 
 const CALLER_SAVED: [usize; 9] = [RAX, RCX, RDX, RSI, RDI, 8, 9, 10, 11];
 
@@ -179,6 +183,45 @@ pub fn combine(op: &str, a: &RegisterValue, b: &RegisterValue) -> RegisterValue 
         }
         _ => unknown(),
     }
+}
+
+fn low_bits_mask_table(
+    region: &MemorySafeRegion,
+    offsets: &[i64],
+    width: i64,
+    index: &AbstractExpression,
+) -> Option<RegisterValue> {
+    let set_bits = |offset: &i64| -> Option<i64> {
+        let entry = region.read(*offset, width)?;
+        let bits = (entry.offset as u64 as u128) & ((1u128 << (width * 8)) - 1);
+        let filled = bits + 1;
+        (entry.kind == RegisterKind::Immediate && filled.is_power_of_two())
+            .then(|| filled.trailing_zeros() as i64)
+    };
+    let counts: Vec<i64> = offsets.iter().map(set_bits).collect::<Option<_>>()?;
+    let stride = [1, width].into_iter().find(|&stride| {
+        let first = offsets[0] - stride * counts[0];
+        offsets
+            .iter()
+            .zip(&counts)
+            .all(|(offset, count)| offset - stride * count == first)
+    })?;
+    let first = offsets[0] - stride * counts[0];
+    let shifted = generate_expression("-", index.clone(), AbstractExpression::Immediate(first));
+    let count = if stride == 1 {
+        shifted
+    } else {
+        generate_expression("/", shifted, AbstractExpression::Immediate(stride))
+    };
+    Some(RegisterValue::new(
+        RegisterKind::RegisterBase,
+        Some(generate_expression(
+            "lsl",
+            AbstractExpression::Immediate(1),
+            count,
+        )),
+        -1,
+    ))
 }
 
 fn shift_by_register(value: &RegisterValue, count: &RegisterValue, width: i64) -> RegisterValue {
@@ -647,7 +690,12 @@ impl X86_64 {
         ))
     }
 
-    fn proves_within(&self, expression: &AbstractExpression, low: i64, high: i64) -> bool {
+    pub(super) fn proves_within(
+        &self,
+        expression: &AbstractExpression,
+        low: i64,
+        high: i64,
+    ) -> bool {
         if syntactically_between(expression, low as i128, high as i128) {
             return true;
         }
@@ -687,7 +735,15 @@ impl X86_64 {
 
         match m {
             "nop" | "endbr64" | "pause" | "lfence" | "mfence" | "sfence" | "vzeroupper"
-            | "vzeroall" | "emms" | "cld" => (),
+            | "vzeroall" | "emms" | "cld" | "lock" => (),
+            "clflush" | "clflushopt" | "clwb" => {
+                self.read(&ops[0], 1)?;
+            }
+            "pushf" | "pushfq" => self.push(unknown())?,
+            "popf" | "popfq" => {
+                self.pop()?;
+                self.set_unknown_flags();
+            }
             _ if m.starts_with("prefetch") => (),
             _ if m.starts_with('f') => self.x87(instruction)?,
             "ud2" | "int3" | "hlt" => return Ok(ExecuteReturnType::Trap),
@@ -842,6 +898,14 @@ impl X86_64 {
                             r
                         }
                     }
+                };
+                let result = if ops[1] == Operand::Register(gpr(RSP, 8)) {
+                    match self.stack_pointer_at_fixed_offset(&result) {
+                        Some(Ok(pinned)) => pinned,
+                        Some(Err(_)) | None => result,
+                    }
+                } else {
+                    result
                 };
                 self.write(&ops[1], width, result)?;
                 let written = self.read(&ops[1], width)?;
@@ -1030,11 +1094,46 @@ impl X86_64 {
                     }
                     RegisterKind::RegisterBase => {
                         let mut cases = self.lowest_set_bit_cases(&src, width);
-                        match cases.len() {
-                            1 => cases
-                                .pop()
-                                .and_then(|(_, bit)| bit)
-                                .map_or_else(unknown, RegisterValue::new_imm),
+                        let bits: Option<Vec<i64>> = cases.iter().map(|(_, bit)| *bit).collect();
+                        match (cases.len(), bits) {
+                            (1, _) => match cases.pop().and_then(|(_, bit)| bit) {
+                                Some(bit) => self.pinned_bit_position(bit, width),
+                                None => unknown(),
+                            },
+                            (n, Some(bits)) if n > MAX_LOWEST_BIT_SPLIT => {
+                                let low = *bits.iter().min().expect("several cases");
+                                let high = *bits.iter().max().expect("several cases");
+                                self.bit_position_between(low, high, width)
+                            }
+                            (n, None) if n > MAX_LOWEST_BIT_SPLIT => {
+                                let whole = AbstractExpression::Register(Box::new(src.clone()));
+                                let low_bits = if width >= 8 {
+                                    whole
+                                } else {
+                                    generate_expression(
+                                        "%",
+                                        whole,
+                                        AbstractExpression::Immediate(1i64 << (width * 8)),
+                                    )
+                                };
+                                let zero = AbstractComparison::new(
+                                    "==",
+                                    low_bits,
+                                    AbstractExpression::Immediate(0),
+                                );
+                                if self.may_hold(&zero) {
+                                    return Ok(ExecuteReturnType::Split(vec![
+                                        zero.clone(),
+                                        zero.not(),
+                                    ]));
+                                }
+                                let low = cases
+                                    .iter()
+                                    .filter_map(|(_, bit)| *bit)
+                                    .min()
+                                    .unwrap_or(WIDEST_LOWEST_BIT_CASE.min(width * 8));
+                                self.bit_position_between(low, width * 8 - 1, width)
+                            }
                             _ => {
                                 return Ok(ExecuteReturnType::Split(
                                     cases.into_iter().map(|(case, _)| case).collect(),
@@ -1359,6 +1458,23 @@ impl X86_64 {
         let Some(within) = expression_to_ast(value.clone()) else {
             return Err(format!("jump table index {value} is not expressible"));
         };
+        let pinned = match check(&self.solver, &[]) {
+            SatResult::Sat => self
+                .solver
+                .get_model()
+                .and_then(|model| model.eval(&within, true))
+                .and_then(|v| v.as_i64())
+                .filter(|v| {
+                    check(&self.solver, &[within.eq(ast::Int::from_i64(*v)).not()])
+                        == SatResult::Unsat
+                }),
+            _ => None,
+        };
+        if let Some(only) = pinned
+            && !entries.iter().any(|(i, _)| *i == only)
+        {
+            return Err(format!("jump table has no entry {only}"));
+        }
         let outside: Vec<ast::Bool> = entries
             .iter()
             .map(|(i, _)| within.eq(ast::Int::from_i64(*i)).not())
@@ -1383,6 +1499,87 @@ impl X86_64 {
                 cases.into_iter().map(|(case, _)| case).collect(),
             )),
         }
+    }
+
+    fn stack_pointer_at_fixed_offset(
+        &self,
+        result: &RegisterValue,
+    ) -> Option<Result<RegisterValue, Vec<AbstractComparison>>> {
+        let stack = abstract_of(STACK);
+        let base = result.base.as_ref()?;
+        if result.kind != RegisterKind::RegisterBase
+            || *base == stack
+            || !base.get_abstracts().iter().any(|name| name == STACK)
+        {
+            return None;
+        }
+        let displacement = generate_expression("-", result.expression(), stack.clone());
+        let displacement_ast = expression_to_ast(displacement.clone())?;
+        let mut found: Vec<i64> = Vec::new();
+        loop {
+            let excluded: Vec<ast::Bool> = found
+                .iter()
+                .map(|v| displacement_ast.eq(ast::Int::from_i64(*v)).not())
+                .collect();
+            match self.solver.check_timed(&excluded) {
+                SatResult::Unsat => break,
+                SatResult::Unknown => return None,
+                SatResult::Sat => {
+                    let value = self
+                        .solver
+                        .get_model()?
+                        .eval(&displacement_ast, true)?
+                        .as_i64()?;
+                    if found.contains(&value) || found.len() >= MAX_STACK_POINTER_CASES {
+                        return None;
+                    }
+                    found.push(value);
+                }
+            }
+        }
+        match found.as_slice() {
+            [] => None,
+            [only] => Some(Ok(RegisterValue::new(
+                RegisterKind::RegisterBase,
+                Some(stack),
+                *only,
+            ))),
+            values => Some(Err(values
+                .iter()
+                .map(|v| {
+                    AbstractComparison::new(
+                        "==",
+                        displacement.clone(),
+                        AbstractExpression::Immediate(*v),
+                    )
+                })
+                .collect())),
+        }
+    }
+
+    fn pinned_bit_position(&mut self, bit: i64, width: i64) -> RegisterValue {
+        self.bit_position_between(bit, bit, width)
+    }
+
+    fn may_hold(&self, condition: &AbstractComparison) -> bool {
+        comparison_to_ast(condition.clone())
+            .is_none_or(|c| check(&self.solver, &[c]) != SatResult::Unsat)
+    }
+
+    fn bit_position_between(&mut self, low: i64, high: i64, width: i64) -> RegisterValue {
+        let position = self.fresh(BIT_SCAN);
+        if let Some(ast) = expression_to_ast(position.clone()) {
+            self.bound_fresh(ast::Bool::and(&[
+                &ast.ge(ast::Int::from_i64(low)),
+                &ast.le(ast::Int::from_i64(high)),
+            ]));
+        }
+        let bounded = generate_expression(
+            "atmost",
+            generate_expression("atleast", position, AbstractExpression::Immediate(0)),
+            AbstractExpression::Immediate(width * 8 - 1),
+        );
+        RegisterValue::new(RegisterKind::RegisterBase, Some(bounded), 0)
     }
 
     fn lowest_set_bit_cases(
@@ -1441,6 +1638,15 @@ impl X86_64 {
         value: RegisterValue,
     ) -> Result<(), String> {
         match operand {
+            Operand::Register(Register::Gpr {
+                index: RSP,
+                width: 8,
+                high: false,
+            }) => {
+                let rebased = self.rebased_stack_pointer(value);
+                self.write_gpr(RSP, 8, false, rebased);
+                Ok(())
+            }
             Operand::Register(Register::Gpr {
                 index,
                 width: w,
@@ -1612,8 +1818,8 @@ impl X86_64 {
         for register in CALLER_SAVED {
             self.registers[register] = unknown();
         }
-        for vector in self.vectors.iter_mut() {
-            *vector = unknown();
+        for index in 0..VECTOR_COUNT {
+            self.set_vector(index, unknown());
         }
         self.registers[RAX] = destination;
         self.set_unknown_flags();
@@ -1749,11 +1955,13 @@ impl X86_64 {
         let Some(offset) = expression_to_ast(within.clone()) else {
             return Ok(None);
         };
+        let selects = self.select_assumptions(&within);
         let mut offsets: Vec<i64> = Vec::new();
         loop {
             let excluded: Vec<ast::Bool> = offsets
                 .iter()
                 .map(|v| offset.eq(ast::Int::from_i64(*v)).not())
+                .chain(selects.iter().cloned())
                 .collect();
             match self.solver.check_assumptions(&excluded) {
                 SatResult::Unsat => break,
@@ -1777,12 +1985,20 @@ impl X86_64 {
         match offsets.as_slice() {
             [only] => Ok(region.read(*only, width).map(Ok)),
             [] => Ok(None),
-            _ => Ok(Some(Err(offsets
-                .iter()
-                .map(|v| {
-                    AbstractComparison::new("==", within.clone(), AbstractExpression::Immediate(*v))
-                })
-                .collect()))),
+            _ => Ok(Some(
+                low_bits_mask_table(region, &offsets, width, &within).ok_or_else(|| {
+                    offsets
+                        .iter()
+                        .map(|v| {
+                            AbstractComparison::new(
+                                "==",
+                                within.clone(),
+                                AbstractExpression::Immediate(*v),
+                            )
+                        })
+                        .collect()
+                }),
+            )),
         }
     }
 
@@ -2103,6 +2319,48 @@ impl X86_64 {
                 self.bound_dword_lanes(*index, interval);
             }
             return Ok(ExecuteReturnType::Next);
+        }
+        match (m.trim_start_matches('v'), ops.as_slice()) {
+            ("pinsrq", [Operand::Immediate(lane @ 0..=1), inserted, sources @ ..])
+                if !matches!(inserted, Operand::Register(Register::Vector { .. })) =>
+            {
+                let Some(Operand::Register(Register::Vector { index: target, .. })) =
+                    sources.last()
+                else {
+                    return Err(format!("pinsrq into {:?}", sources.last()));
+                };
+                let kept_from = match sources.first() {
+                    Some(Operand::Register(Register::Vector { index, .. })) => *index,
+                    _ => *target,
+                };
+                let value = self.read(inserted, 8)?;
+                let (low, high) = (self.vectors[kept_from].clone(), self.upper_qword(kept_from));
+                let (low, high) = if *lane == 0 {
+                    (value, high)
+                } else {
+                    (low, value)
+                };
+                self.set_vector(*target, low);
+                self.set_upper_qword(*target, high);
+                return Ok(ExecuteReturnType::Next);
+            }
+            (
+                "pextrq",
+                [
+                    Operand::Immediate(lane @ 0..=1),
+                    Operand::Register(Register::Vector { index: source, .. }),
+                    extracted,
+                ],
+            ) => {
+                let value = if *lane == 0 {
+                    self.vectors[*source].clone()
+                } else {
+                    self.upper_qword(*source)
+                };
+                self.write(extracted, 8, value)?;
+                return Ok(ExecuteReturnType::Next);
+            }
+            _ => (),
         }
         if let (
             "pextrd",

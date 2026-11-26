@@ -425,7 +425,10 @@ fn read_at_the_exit_pointer_is_rejected() {
     let err = analyze_accelerated(walking_loop_with_tail(4, &[], &["ldr w2,[x0,#0]"]), 4, 16)
         .unwrap_err();
     assert!(err.contains("not provably within region"), "{err}");
-    assert!(err.contains("loop0_?"), "{err}");
+    assert!(
+        err.contains("loop0_?") || err.contains("(length - 4) / 4 * 4 + 4"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -3359,4 +3362,43 @@ fn a_high_bit_mask_guard_bounds_a_word_loop() {
 #[test]
 fn a_high_bit_mask_guard_too_loose_for_the_word_is_caught() {
     assert!(analyze(word_loop_guarded_by_mask(-4)).is_err());
+}
+
+fn three_block_loop_rewound_unless(condition: &str) -> Vec<String> {
+    [
+        "start:",
+        "ld1 {v0.16b},[x0],#16",
+        "ld1 {v1.16b},[x0],#16",
+        "ld1 {v2.16b},[x0],#16",
+        "sub x2,x1,#48",
+        "loop:",
+        "cmp x2,#32",
+        "sub x2,x2,#48",
+        &format!("csel x6,xzr,x2,{condition}"),
+        "add x0,x0,x6",
+        "ld1 {v0.16b},[x0],#16",
+        "ld1 {v1.16b},[x0],#16",
+        "ld1 {v2.16b},[x0],#16",
+        "add x6,x2,#64",
+        "cbz x6,done",
+        "b.hs loop",
+        "done:",
+        "ret",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
+}
+
+#[test]
+fn a_batch_rewound_to_end_at_the_input_end_is_proved_safe() {
+    assert_eq!(
+        analyze_accelerated(three_block_loop_rewound_unless("gt"), 16, 48),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_batch_that_skips_the_rewind_one_block_early_is_caught() {
+    assert!(analyze_accelerated(three_block_loop_rewound_unless("ge"), 16, 48).is_err());
 }

@@ -41,6 +41,22 @@ fn is_constant(value: &RegisterValue) -> bool {
     value.kind == RegisterKind::Immediate && value.base.is_none()
 }
 
+fn low_bits(value: &RegisterValue, width: i64, within: bool) -> AbstractExpression {
+    if is_constant(value) {
+        return AbstractExpression::Immediate((value.offset as u64 & mask(width)) as i64);
+    }
+    let whole = AbstractExpression::Register(Box::new(value.clone()));
+    if within || syntactically_within(&value.expression(), 1i128 << (width * 8)) {
+        whole
+    } else {
+        generate_expression(
+            "%",
+            whole,
+            AbstractExpression::Immediate(1i64 << (width * 8)),
+        )
+    }
+}
+
 fn combined(
     op: &str,
     left: AbstractExpression,
@@ -121,9 +137,33 @@ impl X86_64 {
                 let left = AbstractExpression::Register(Box::new(dst.clone()));
                 let right = AbstractExpression::Register(Box::new(src.clone()));
                 let difference = generate_expression("-", left.clone(), right.clone());
-                self.zero = compare("==", difference.clone(), AbstractExpression::Immediate(0));
+                let largest = if width < 8 {
+                    (1i64 << (width * 8)) - 1
+                } else {
+                    i64::MAX
+                };
+                let fits = |value: &RegisterValue| {
+                    !is_constant(value) && self.proves_within(&value.expression(), 0, largest)
+                };
+                let in_range = |value: &RegisterValue| {
+                    if is_constant(value) {
+                        (0..=largest).contains(&value.offset)
+                    } else {
+                        fits(value)
+                    }
+                };
+                if width < 8 && !(in_range(dst) && in_range(src)) {
+                    let (low_left, low_right) = (
+                        low_bits(dst, width, fits(dst)),
+                        low_bits(src, width, fits(src)),
+                    );
+                    self.zero = compare("==", low_left.clone(), low_right.clone());
+                    self.carry = compare("<", low_left, low_right);
+                } else {
+                    self.zero = compare("==", difference.clone(), AbstractExpression::Immediate(0));
+                    self.carry = compare("<", left, right);
+                }
                 self.neg = compare("<", difference, AbstractExpression::Immediate(0));
-                self.carry = compare("<", left, right);
                 self.set_signed_order("-", (dst, src, 0), width, true);
             }
         }
@@ -240,6 +280,20 @@ impl X86_64 {
         check(&self.solver, &[any]) == SatResult::Unsat
     }
 
+    fn fits_unsigned(&self, value: &RegisterValue, width: i64) -> bool {
+        if width >= 8 {
+            return false;
+        }
+        let Some(value) = expression_to_ast(value.expression()) else {
+            return false;
+        };
+        let outside = ast::Bool::or(&[
+            &value.lt(ast::Int::from_i64(0)),
+            &value.ge(ast::Int::from_i64(1i64 << (width * 8))),
+        ]);
+        check(&self.solver, &[outside]) == SatResult::Unsat
+    }
+
     pub fn flags_of_result(&mut self, result: &RegisterValue, width: i64, carry: Carry) {
         let carry_flag = match carry {
             Carry::Kept => self.carry.clone(),
@@ -265,7 +319,12 @@ impl X86_64 {
             }
             RegisterKind::RegisterBase => {
                 let signed = AbstractExpression::Register(Box::new(sign_extend(result, width)));
-                self.zero = compare("==", signed.clone(), AbstractExpression::Immediate(0));
+                let zero_test = if self.fits_unsigned(result, width) {
+                    AbstractExpression::Register(Box::new(result.clone()))
+                } else {
+                    signed.clone()
+                };
+                self.zero = compare("==", zero_test, AbstractExpression::Immediate(0));
                 self.neg = compare("<", signed, AbstractExpression::Immediate(0));
                 self.overflow = real(false);
             }
@@ -371,8 +430,19 @@ impl X86_64 {
             return None;
         }
         let difference = generate_expression("-", *s.left.clone(), *s.right.clone());
+        let zero_of_narrow_view = match (&*z.left, &*z.right, &*s.right) {
+            (
+                AbstractExpression::Register(raw),
+                AbstractExpression::Immediate(0),
+                AbstractExpression::Immediate(0),
+            ) => [1, 2, 4].into_iter().any(|width| {
+                *s.left == AbstractExpression::Register(Box::new(sign_extend(raw, width)))
+            }),
+            _ => false,
+        };
         let same = (z.left == s.left && z.right == s.right)
-            || (*z.left == difference && *z.right == AbstractExpression::Immediate(0));
+            || (*z.left == difference && *z.right == AbstractExpression::Immediate(0))
+            || zero_of_narrow_view;
         same.then(|| {
             FlagValue::Abstract(AbstractComparison::new(
                 op,

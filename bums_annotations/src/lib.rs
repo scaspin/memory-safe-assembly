@@ -217,6 +217,19 @@ fn calculate_type_of_slice_ptr(a: &TypeSlice) -> String {
     }
 }
 
+fn referenced_element_type(ty: &Type) -> Option<String> {
+    let Type::Reference(r) = ty else {
+        return None;
+    };
+    match &*r.elem {
+        Type::Slice(sl) => Some(calculate_type_of_slice_ptr(sl)),
+        Type::Array(array) if matches!(&*array.elem, Type::Path(_)) => {
+            Some(calculate_type_of_array_ptr(array))
+        }
+        _ => None,
+    }
+}
+
 fn field_layout(ty: &Type) -> (usize, usize) {
     match ty {
         Type::Path(p) => {
@@ -3176,13 +3189,7 @@ impl Annotation {
                 let region = array.clone() + suffix;
                 let element = input_types
                     .get(array)
-                    .and_then(|ty| match ty {
-                        Type::Reference(r) => match &*r.elem {
-                            Type::Slice(sl) => Some(calculate_type_of_slice_ptr(sl)),
-                            _ => None,
-                        },
-                        _ => None,
-                    })
+                    .and_then(referenced_element_type)
                     .unwrap_or_else(|| {
                         diagnostics.push(format!(
                             "{} is not a slice, so it has no element size",
@@ -3219,13 +3226,7 @@ impl Annotation {
                     passed_pointer(array, argument_list).map_or("_as_ptr", |(suffix, _)| suffix);
                 let element = input_types
                     .get(array)
-                    .and_then(|ty| match ty {
-                        Type::Reference(r) => match &*r.elem {
-                            Type::Slice(sl) => Some(calculate_type_of_slice_ptr(sl)),
-                            _ => None,
-                        },
-                        _ => None,
-                    })
+                    .and_then(referenced_element_type)
                     .unwrap_or_else(|| {
                         diagnostics.push(format!(
                             "{} is not a slice, so it has no element size",

@@ -198,7 +198,7 @@ impl MachineInstruction for Instruction {
             },
             InstructionType::ControlFlow => match self.opcode.as_str() {
                 "csel" | "csinc" | "csinv" | "csneg" | "cset" | "csetm" | "cinc" | "cinv"
-                | "cneg" | "mrs" => destination(),
+                | "cneg" | "mrs" | "adr" | "adrp" => destination(),
                 "msr" => Some(None),
                 _ if matches!(self.flow(), Flow::Jump(_) | Flow::Branch(_)) => Some(None),
                 _ => None,
@@ -504,6 +504,14 @@ impl Machine for ARMCORTEXA {
 
     fn allow_table_splits(&mut self, allowed: bool) {
         self.table_splits_allowed = allowed;
+    }
+
+    fn pin_vector_length(&mut self, bytes: i64) {
+        self.pin_vector_bytes(bytes);
+    }
+
+    fn reads_the_vector_length(opcode: &str) -> bool {
+        crate::computer::reads_the_vector_length(opcode)
     }
 
     fn stack_pointer_at_return(&self) -> (RegisterValue, i64) {

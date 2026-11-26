@@ -41,6 +41,26 @@ fn an_8_bit_write_merges_into_the_register() {
 }
 
 #[test]
+fn repeated_byte_additions_keep_the_same_upper_bits() {
+    let mut c = X86_64::new();
+    c.set_abstract("r10".to_string(), abstract_of("x"));
+    run(&mut c, "movzbl %r10b,%r10d");
+    run(&mut c, "incb %r10b");
+    run(&mut c, "leaq 1(%r10),%rsi");
+    run(&mut c, "addb $8,%sil");
+    let (kept, _, modulus) =
+        crate::widening::wrapped_parts(&c.registers[RSI].expression()).expect("split");
+    assert_eq!(modulus, 256);
+    for _ in 0..16 {
+        run(&mut c, "addb $8,%sil");
+    }
+    let (later, wrapped, _) = crate::widening::wrapped_parts(&c.registers[RSI].expression())
+        .unwrap_or_else(|| panic!("{}", c.registers[RSI].expression()));
+    assert_eq!(later, kept);
+    assert!(wrapped.size() < 64, "{wrapped}");
+}
+
+#[test]
 fn push_and_pop_round_trip_through_the_stack() {
     let mut c = X86_64::new();
     c.set_abstract("rbx".to_string(), abstract_of("saved"));
@@ -327,4 +347,117 @@ fn a_32_bit_not_of_a_symbol_is_its_complement_within_32_bits() {
         ),
         SatResult::Unsat
     );
+}
+
+#[test]
+fn a_data_segment_override_addresses_ordinary_memory() {
+    let instruction = Instruction::new("movdqa %xmm0,%ds:(%rdi)".to_string());
+    let Some(Operand::Memory(memory)) = instruction.operands.last() else {
+        panic!("a memory destination");
+    };
+    assert!(!memory.segment);
+    let instruction = Instruction::new("movq %fs:0x28(%rbx),%rax".to_string());
+    let Some(Operand::Memory(memory)) = instruction.operands.first() else {
+        panic!("a memory source");
+    };
+    assert!(memory.segment);
+}
+
+#[test]
+fn a_32_bit_counter_that_fits_tests_zero_on_its_value() {
+    let mut c = X86_64::new();
+    c.set_abstract("rsi".to_string(), abstract_of("n"));
+    let n = ast::Int::new_const("n");
+    c.solver.assert(n.ge(ast::Int::from_i64(1)));
+    c.solver.assert(n.le(ast::Int::from_i64(4_000_000_000)));
+    run(&mut c, "subl $1,%esi");
+    let ExecuteReturnType::ConditionalJumpLabel(condition, _) = run(&mut c, "jne L$loop") else {
+        panic!("a symbolic count gives a symbolic condition");
+    };
+    assert!(!condition.to_string().contains("2147483648"));
+    let taken = comparison_to_ast(condition).unwrap();
+    let at_one = n.eq(ast::Int::from_i64(1));
+    assert_eq!(
+        c.solver.check_assumptions(&[taken, at_one]),
+        SatResult::Unsat
+    );
+}
+
+fn coloured_stack_pointer(c: &mut X86_64) {
+    c.set_abstract("rdx".to_string(), abstract_of("key"));
+    run(c, "subq $0x100,%rsp");
+    run(c, "leaq -0x3f(%rdx),%rcx");
+    run(c, "andq $-0x40,%rsp");
+    run(c, "subq %rsp,%rcx");
+    run(c, "negq %rcx");
+    run(c, "andq $0x3c0,%rcx");
+    run(c, "subq %rcx,%rsp");
+}
+
+#[test]
+fn a_stack_pointer_coloured_by_a_pointer_moves_to_a_tracked_frame() {
+    let mut c = X86_64::new();
+    coloured_stack_pointer(&mut c);
+    let rebased = matches!(
+        &c.registers[RSP].base,
+        Some(AbstractExpression::Abstract(name)) if name.starts_with("frame")
+    );
+    assert!(rebased, "{:?}", c.registers[RSP]);
+    c.set_abstract("rax".to_string(), abstract_of("kept"));
+    run(&mut c, "movq %rax,0x8(%rsp)");
+    run(&mut c, "movq 0x8(%rsp),%rbx");
+    assert_eq!(c.registers[RBX].base, Some(abstract_of("kept")));
+}
+
+#[test]
+fn a_write_through_a_coloured_frame_forgets_the_stack_slots_it_may_hit() {
+    let mut c = X86_64::new();
+    c.set_abstract("rax".to_string(), abstract_of("saved"));
+    run(&mut c, "pushq %rax");
+    run(&mut c, "movq %rsp,%rbp");
+    coloured_stack_pointer(&mut c);
+    c.set_abstract("rbx".to_string(), abstract_of("clobber"));
+    run(&mut c, "movq %rbx,0x100(%rsp)");
+    run(&mut c, "movq (%rbp),%rdi");
+    assert_eq!(c.registers[RDI].base, Some(abstract_of("saved")));
+    run(&mut c, "movq %rbx,0x138(%rsp)");
+    run(&mut c, "movq (%rbp),%rsi");
+    assert_ne!(c.registers[RSI].base, Some(abstract_of("saved")));
+}
+
+fn liveness_of(line: &str, register: usize) -> (bool, bool) {
+    use crate::machine::MachineInstruction;
+    let instruction = Instruction::new(line.to_string());
+    (
+        instruction.overwrites_without_reading(register),
+        instruction.mentions(register),
+    )
+}
+
+#[test]
+fn a_full_width_move_overwrites_its_destination() {
+    assert_eq!(liveness_of("movq %rdi,%r14", 14), (true, true));
+    assert_eq!(liveness_of("movl $5,%r14d", 14), (true, true));
+    assert_eq!(liveness_of("xorl %eax,%eax", RAX), (true, true));
+    assert_eq!(liveness_of("leaq iotas(%rip),%r14", 14), (true, true));
+}
+
+#[test]
+fn a_move_that_reads_or_merges_its_destination_does_not_overwrite_it() {
+    assert_eq!(liveness_of("movq (%r14),%r14", 14), (false, true));
+    assert_eq!(liveness_of("movb $1,%al", RAX), (false, true));
+    assert_eq!(liveness_of("addq $8,%r14", 14), (false, true));
+    assert_eq!(liveness_of("cmovbq %r8,%r14", 14), (false, true));
+    assert_eq!(liveness_of("movq %rsp,%rsp", RSP), (false, true));
+}
+
+#[test]
+fn implicit_operands_count_as_reads() {
+    assert!(liveness_of("rep stosb", RCX).1);
+    assert!(liveness_of("rep movsb (%rsi),%es:(%rdi)", RCX).1);
+    assert!(liveness_of("mulq %rbx", RDX).1);
+    assert!(liveness_of("cpuid", RCX).1);
+    assert!(liveness_of("retq", RAX).1);
+    assert!(liveness_of("loop L$top", RCX).1);
+    assert!(!liveness_of("vpxor %xmm1,%xmm2,%xmm3", RCX).1);
 }
