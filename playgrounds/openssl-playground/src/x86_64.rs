@@ -13,7 +13,7 @@ fn OPENSSL_rdtsc() -> u32;
 #[bums_macros::check_mem_safe("x86_64cpuid.S", cap.as_mut_ptr())]
 fn OPENSSL_ia32_cpuid(cap: &mut [u32; 10]) -> u64;
 
-#[bums_macros::check_mem_safe("x86_64cpuid.S", out.as_mut_ptr(), out.len())]
+#[bums_macros::check_mem_safe("x86_64cpuid.S", out.as_mut_ptr(), out.len(), [out.len() >= 1])]
 fn OPENSSL_instrument_bus(out: &mut [u32]) -> usize;
 
 #[bums_macros::check_mem_safe("x86_64cpuid.S", out.as_mut_ptr(), out.len(), max)]

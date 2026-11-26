@@ -702,7 +702,15 @@ impl X86_64 {
 
         match m {
             "nop" | "endbr64" | "pause" | "lfence" | "mfence" | "sfence" | "vzeroupper"
-            | "vzeroall" | "emms" | "cld" => (),
+            | "vzeroall" | "emms" | "cld" | "lock" => (),
+            "clflush" | "clflushopt" | "clwb" => {
+                self.read(&ops[0], 1)?;
+            }
+            "pushf" | "pushfq" => self.push(unknown())?,
+            "popf" | "popfq" => {
+                self.pop()?;
+                self.set_unknown_flags();
+            }
             _ if m.starts_with("prefetch") => (),
             _ if m.starts_with('f') => self.x87(instruction)?,
             "ud2" | "int3" | "hlt" => return Ok(ExecuteReturnType::Trap),

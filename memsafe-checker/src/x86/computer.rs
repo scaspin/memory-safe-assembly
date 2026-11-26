@@ -17,7 +17,7 @@ pub const MASK_COUNT: usize = 8;
 
 pub const ARGUMENT_REGISTERS: [usize; 6] = [RDI, RSI, RDX, RCX, 8, 9];
 
-const EXTERNAL_REGIONS: [(&str, i64); 1] = [("OPENSSL_ia32cap_P", 16)];
+const EXTERNAL_REGIONS: [(&str, i64); 1] = [("OPENSSL_ia32cap_P", 40)];
 
 pub const STACK: &str = "sp";
 pub const ENTRY_STACK_ADDRESS: &str = "entry_stack_address";

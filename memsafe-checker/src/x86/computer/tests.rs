@@ -53,6 +53,42 @@ fn push_and_pop_round_trip_through_the_stack() {
 }
 
 #[test]
+fn pushfq_and_popfq_move_the_stack_by_eight() {
+    let mut c = X86_64::new();
+    run(&mut c, "pushfq");
+    assert_eq!(c.registers[RSP].offset, -8);
+    run(&mut c, "popfq");
+    assert_eq!(c.registers[RSP].offset, 0);
+    assert_eq!(
+        run(&mut c, "ret"),
+        ExecuteReturnType::JumpLabel(RETURN.to_string())
+    );
+}
+
+#[test]
+fn a_lock_prefix_on_its_own_line_is_accepted() {
+    let mut c = X86_64::new();
+    run(&mut c, "lock");
+    assert_eq!(c.registers[RSP].offset, 0);
+}
+
+#[test]
+fn clflush_checks_its_address() {
+    let mut c = X86_64::new();
+    c.add_memory_region(
+        "buf".to_string(),
+        RegionType::READ,
+        AbstractExpression::Immediate(64),
+    );
+    c.set_abstract("rdi".to_string(), abstract_of("buf"));
+    run(&mut c, "clflush 63(%rdi)");
+    assert!(
+        c.execute(0, &Instruction::new("clflush 64(%rdi)".to_string()))
+            .is_err()
+    );
+}
+
+#[test]
 fn ret_at_entry_returns_to_the_caller() {
     let mut c = X86_64::new();
     assert_eq!(
