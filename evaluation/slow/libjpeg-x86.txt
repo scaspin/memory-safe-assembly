@@ -1,0 +1,6 @@
+jsimd_rgb_gray_convert_avx2
+jsimd_rgb_ycc_convert_avx2
+jsimd_extrgb_gray_convert_avx2
+jsimd_extrgb_ycc_convert_avx2
+jsimd_extbgr_gray_convert_avx2
+jsimd_extbgr_ycc_convert_avx2

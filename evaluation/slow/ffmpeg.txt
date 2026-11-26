@@ -66,3 +66,9 @@ ff_yuva420p_to_argb_neon
 ff_yuva420p_to_bgra_neon
 ff_yuva420p_to_rgba_neon
 ff_yuyvtoyuv420_neon
+ff_h264_idct_add16_neon
+ff_h264_idct_add16intra_neon
+ff_crc32_pmull_eor3_aarch64
+ff_deinterleave_bytes_neon
+ff_interleave_bytes_neon
+ff_xyz12Torgb48le_neon_asm

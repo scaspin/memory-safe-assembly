@@ -30,3 +30,8 @@ generate_grain_uv_444_16bpc_neon
 generate_grain_uv_422_16bpc_neon
 wiener_filter5_8bpc_neon
 wiener_filter5_16bpc_neon
+ipred_z3_fill1_8bpc_neon
+ipred_z2_fill1_8bpc_neon
+ipred_z2_fill1_16bpc_neon
+wiener_filter7_8bpc_neon
+wiener_filter7_16bpc_neon

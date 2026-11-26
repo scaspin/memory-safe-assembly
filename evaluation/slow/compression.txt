@@ -1,0 +1,7 @@
+decode_huffman_code_block_stateless_aarch64
+gen_icf_map_h1_aarch64
+isal_deflate_body_aarch64
+isal_deflate_finish_aarch64
+isal_deflate_icf_finish_hash_hist_aarch64
+adler32_neon
+adler32_fold_copy_neon

@@ -1,0 +1,5 @@
+OPENSSL_ia32_rdseed_bytes
+ossl_aes_gcm_setiv_avx512
+ossl_aes_gcm_encrypt_avx512
+ossl_aes_gcm_decrypt_avx512
+bn_mul_mont
