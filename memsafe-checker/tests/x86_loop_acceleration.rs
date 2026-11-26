@@ -880,3 +880,55 @@ fn a_high_bit_test_mask_bounds_a_quadword_loop() {
 fn a_high_bit_test_mask_too_loose_for_the_quadword_is_caught() {
     assert!(analyze(quadword_loop_guarded_by_mask(-4)).is_err());
 }
+
+fn lookahead_loop_parked_on_the_stack_when(condition: &str) -> Vec<String> {
+    let park = format!("cmov{condition}q %rsp,%r8");
+    let program = [
+        "start:",
+        "subq $64,%rsp",
+        "pxor %xmm2,%xmm2",
+        "movdqu %xmm2,(%rsp)",
+        "leaq (%rdi,%rsi,1),%rdx",
+        "leaq 16(%rdi),%rdi",
+        "movq %rdi,%r8",
+        "cmpq %rdx,%rdi",
+        park.as_str(),
+        "L$loop:",
+        "movdqu -16(%rdi),%xmm0",
+        "movdqu (%r8),%xmm1",
+        "cmpq %rdx,%rdi",
+        "je L$done",
+        "leaq 32(%rdi),%rdi",
+        "movq %rdi,%r8",
+        "cmpq %rdx,%rdi",
+        park.as_str(),
+        "jbe L$loop",
+        "L$done:",
+        "addq $64,%rsp",
+        "ret",
+    ];
+    lines(&program)
+}
+
+#[test]
+fn a_lookahead_block_parked_on_the_stack_at_the_end_is_proved_safe() {
+    assert_eq!(
+        analyze_accelerated(
+            lookahead_loop_parked_on_the_stack_when("e"),
+            RegionType::READ,
+            16,
+            16
+        ),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_lookahead_parked_too_late_is_caught() {
+    assert_rejected_access(analyze_accelerated(
+        lookahead_loop_parked_on_the_stack_when("a"),
+        RegionType::READ,
+        16,
+        16,
+    ));
+}

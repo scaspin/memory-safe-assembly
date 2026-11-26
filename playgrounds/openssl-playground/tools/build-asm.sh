@@ -21,6 +21,23 @@ for arch in aarch64 x86_64; do
     done
 done
 python3 "$playground/tools/normalize-asm.py" "$playground"/asm/*/*.S
+(cd "$work/linux-aarch64" && make -s build_generated >/dev/null)
+mkdir -p "$work/bsaes-objects" "$work/bsaes-extracted"
+sdk=$(xcrun --show-sdk-path 2>/dev/null || true)
+for source in crypto/aes/aes_core.c crypto/aes/aes_cbc.c crypto/modes/cbc128.c; do
+    name=$(basename "$source" .c)
+    clang ${sdk:+--target=arm64-apple-macos -isysroot "$sdk"} -DNDEBUG -E -P \
+        -I"$work/linux-aarch64/include" -I"$openssl_source/include" -I"$openssl_source" \
+        -I"$openssl_source/crypto" "$openssl_source/$source" -o "$work/bsaes-objects/$name.i"
+    clang --target=aarch64-linux-gnu -fblocks -O2 -fno-pic -fno-stack-protector \
+        -fno-asynchronous-unwind-tables -w -c "$work/bsaes-objects/$name.i" \
+        -o "$work/bsaes-objects/$name.o"
+done
+clang --target=aarch64-linux-gnu -c "$playground/asm/aarch64/bsaes-armv8.S" \
+    -o "$work/bsaes-objects/bsaes-armv8.o"
+python3 "$playground/../blake3-secp256k1-playground/tools/extract-asm.py" \
+    "$work/bsaes-objects" "$work/bsaes-extracted"
+cp "$work/bsaes-extracted/bsaes-armv8.S" "$playground/asm/aarch64/"
 mkdir -p "$work/x86_64-objects" "$work/x86_64-extracted"
 for source in "$playground"/asm/x86_64/*.S; do
     clang --target=x86_64-linux-gnu -c "$source" -o "$work/x86_64-objects/$(basename "$source" .S).o"

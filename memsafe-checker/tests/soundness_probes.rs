@@ -819,6 +819,83 @@ fn x86_access(line: &str, input: i64) -> Result<(), String> {
     run_x86(&["start:", line, "retq"], input)
 }
 
+fn compare_all_ones_word(jump: &str) -> Result<(), String> {
+    let _ = env_logger::builder().is_test(true).try_init();
+    let program = [
+        "start:",
+        "movl (%rsi),%eax",
+        "cmpl $-1,%eax",
+        jump,
+        "movq 4096(%rsi),%rdx",
+        "ok:",
+        "retq",
+    ];
+    let mut engine = bums::x86::engine::ExecutionEngine::new(
+        program.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+    );
+    engine.add_abstract_from(1, "words");
+    engine.add_region(RegionType::READ, "words", AbstractExpression::Immediate(16));
+    engine.add_element_fact("words", 0, 4, "words[0]".to_string());
+    engine.add_invariant(AbstractComparison::new(
+        "==",
+        abstract_of("words[0]"),
+        AbstractExpression::Immediate(u32::MAX as i64),
+    ));
+    engine.start("start").map_err(|e| e.to_string())
+}
+
+#[test]
+fn a_32_bit_compare_with_minus_one_matches_an_all_ones_word() {
+    assert!(
+        compare_all_ones_word("jne ok").is_err(),
+        "cmpl $-1 treated 0xffffffff as different from -1"
+    );
+    assert_eq!(compare_all_ones_word("je ok"), Ok(()));
+}
+
+fn reload_a_pointer_kept_at_a_symbolic_stack_slot(overwrite: &str) -> Result<(), String> {
+    let _ = env_logger::builder().is_test(true).try_init();
+    let program = [
+        "start:",
+        "subq $64,%rsp",
+        "movq %rdi,8(%rsp,%rsi,8)",
+        overwrite,
+        "movq 8(%rsp,%rsi,8),%rax",
+        "movq (%rax),%rdx",
+        "addq $64,%rsp",
+        "retq",
+    ];
+    let mut engine = bums::x86::engine::ExecutionEngine::new(
+        program.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+    );
+    engine.add_abstract_from(0, "buffer");
+    engine.add_region(RegionType::READ, "buffer", AbstractExpression::Immediate(8));
+    engine.add_abstract_from(1, "slot");
+    engine.add_invariant(AbstractComparison::new(
+        ">=",
+        abstract_of("slot"),
+        AbstractExpression::Immediate(0),
+    ));
+    engine.add_invariant(AbstractComparison::new(
+        "<=",
+        abstract_of("slot"),
+        AbstractExpression::Immediate(3),
+    ));
+    engine.start("start").map_err(|e| e.to_string())
+}
+
+#[test]
+fn a_symbolic_stack_slot_forgets_a_pointer_that_a_later_store_may_overwrite() {
+    assert!(
+        reload_a_pointer_kept_at_a_symbolic_stack_slot("movq $0,16(%rsp)").is_err(),
+        "the slot at 8 + 8 * slot can be 16 when slot is 1, so the reload may be zero"
+    );
+    assert_eq!(
+        reload_a_pointer_kept_at_a_symbolic_stack_slot("movq $0,48(%rsp)"),
+        Ok(())
+    );
+}
+
 #[test]
 fn a_narrowing_conversion_reads_its_whole_memory_source() {
     for line in [

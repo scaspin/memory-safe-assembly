@@ -221,6 +221,44 @@ impl ARMCORTEXA {
         }
     }
 
+    pub fn power_of_two_mask(&mut self, operands: &[Operand]) -> Option<AbstractExpression> {
+        let [Operand::Register(RePrefix::X, _), first, second] = operands else {
+            return None;
+        };
+        let (first, second) = (self.get_register(first), self.get_register(second));
+        let (value, mask) = match (&first.kind, &second.kind) {
+            (RegisterKind::RegisterBase, RegisterKind::Immediate) => (first, second.offset),
+            (RegisterKind::Immediate, RegisterKind::RegisterBase) => (second, first.offset),
+            _ => return None,
+        };
+        let value = full_value(&value);
+        let names_a_region = value
+            .get_abstracts()
+            .iter()
+            .any(|name| self.memory.contains_key(name));
+        let modulus = match mask {
+            m if m > 0 && (m as u64 + 1).is_power_of_two() => m.checked_add(1)?,
+            m if m < 0 && m != i64::MIN && (m.unsigned_abs()).is_power_of_two() => -m,
+            _ => return None,
+        };
+        if names_a_region || modulus < 2 {
+            return None;
+        }
+        let nonnegative = crate::widening::unsigned_range(&value).is_some_and(|(low, _)| low >= 0)
+            || (value.size() <= SMALL_MASK_NODES
+                && expression_to_ast(value.clone())
+                    .is_some_and(|ast| self.unsat_within_budget(&[ast.lt(ast::Int::from_i64(0))])));
+        if !nonnegative {
+            return None;
+        }
+        let low = generate_expression("%", value.clone(), AbstractExpression::Immediate(modulus));
+        Some(if mask > 0 {
+            low
+        } else {
+            generate_expression("-", value, low)
+        })
+    }
+
     pub fn low_bits_left_after_clearing(
         &mut self,
         operands: &[Operand],

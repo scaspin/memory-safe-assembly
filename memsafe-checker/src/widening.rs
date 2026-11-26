@@ -666,6 +666,8 @@ pub enum LoopInvariant {
     AtMost(i64),
     Ranged(i64, i64),
     Within(i64),
+    Strided(i64, i64, i64),
+    Wrapping(i64, i64),
     Tracks(usize, i64),
     Derived(usize, AbstractExpression),
     NonDecreasing,
@@ -709,7 +711,12 @@ impl LoopInvariant {
             (LoopInvariant::NonDecreasing, LoopInvariant::Ranged(low, _)) => *low >= 0,
             (LoopInvariant::NonIncreasing, LoopInvariant::Ranged(_, high)) => *high <= 0,
             (LoopInvariant::Within(bound), LoopInvariant::Within(seen)) => seen <= bound,
-            (LoopInvariant::Within(_), LoopInvariant::Fixed) => true,
+            (LoopInvariant::Within(bound), LoopInvariant::Strided(seen, _, _)) => seen <= bound,
+            (
+                LoopInvariant::Strided(bound, modulus, residue),
+                LoopInvariant::Strided(seen, every, at),
+            ) => seen <= bound && every % modulus == 0 && at % modulus == *residue,
+            (LoopInvariant::Within(_) | LoopInvariant::Strided(..), LoopInvariant::Fixed) => true,
             (LoopInvariant::Fixed, _) => other.reach() == Some(0),
             (LoopInvariant::OneOf(_), LoopInvariant::Fixed) => true,
             (LoopInvariant::AtMost(bound), _) => other
@@ -733,6 +740,137 @@ impl LoopInvariant {
             _ => LoopInvariant::Unknown,
         }
     }
+}
+
+const WIDEST_WRAPPING_MODULUS: i64 = 1 << 16;
+
+pub fn multiple_of(expression: &AbstractExpression, modulus: i64) -> bool {
+    match expression {
+        AbstractExpression::Immediate(constant) => constant % modulus == 0,
+        AbstractExpression::Expression(op, _, factor) if op == "*" => {
+            matches!(**factor, AbstractExpression::Immediate(f) if f % modulus == 0)
+        }
+        AbstractExpression::Expression(op, whole, remainder) if op == "-" => {
+            matches!(&**remainder, AbstractExpression::Expression(rem, inner, divisor)
+                if rem == "%"
+                    && matches!(**divisor, AbstractExpression::Immediate(d)
+                        if d > 0 && d % modulus == 0 && congruent(inner, whole, d)))
+        }
+        _ => false,
+    }
+}
+
+fn without_remainders(e: &AbstractExpression, modulus: i64) -> AbstractExpression {
+    match e {
+        AbstractExpression::Expression(op, inner, divisor)
+            if op == "%"
+                && matches!(**divisor, AbstractExpression::Immediate(d) if d > 0 && d % modulus == 0) =>
+        {
+            without_remainders(inner, modulus)
+        }
+        AbstractExpression::Expression(op, left, right) if op == "+" || op == "-" => {
+            generate_expression(
+                op,
+                without_remainders(left, modulus),
+                without_remainders(right, modulus),
+            )
+        }
+        AbstractExpression::Expression(op, left, right)
+            if op == "*" && matches!(**right, AbstractExpression::Immediate(_)) =>
+        {
+            generate_expression(op, without_remainders(left, modulus), (**right).clone())
+        }
+        other => other.clone(),
+    }
+}
+
+fn congruent(a: &AbstractExpression, b: &AbstractExpression, modulus: i64) -> bool {
+    a == b
+        || Affine::of(&without_remainders(a, modulus))
+            .zip(Affine::of(&without_remainders(b, modulus)))
+            .and_then(|(a, b)| a.combine(&b, -1))
+            .is_some_and(|difference| {
+                difference.terms.is_empty() && difference.constant % modulus == 0
+            })
+}
+
+fn reduced_modulus(expression: &AbstractExpression) -> Option<i64> {
+    let AbstractExpression::Expression(op, _, divisor) = expression else {
+        return None;
+    };
+    let AbstractExpression::Immediate(modulus) = **divisor else {
+        return None;
+    };
+    (op == "%"
+        && (2..=WIDEST_WRAPPING_MODULUS).contains(&modulus)
+        && (modulus as u64).is_power_of_two())
+    .then_some(modulus)
+}
+
+pub fn wrapped_parts(
+    expression: &AbstractExpression,
+) -> Option<(AbstractExpression, AbstractExpression, i64)> {
+    if let Some(modulus) = reduced_modulus(expression) {
+        return Some((
+            AbstractExpression::Immediate(0),
+            expression.clone(),
+            modulus,
+        ));
+    }
+    let AbstractExpression::Expression(op, left, right) = expression else {
+        return None;
+    };
+    if op != "+" {
+        return None;
+    }
+    [(left, right), (right, left)]
+        .into_iter()
+        .find_map(|(kept, wrapped)| {
+            let modulus = reduced_modulus(wrapped)?;
+            multiple_of(kept, modulus).then(|| ((**kept).clone(), (**wrapped).clone(), modulus))
+        })
+}
+
+pub fn parts_at_modulus(
+    expression: &AbstractExpression,
+    modulus: i64,
+) -> Option<(AbstractExpression, AbstractExpression)> {
+    match wrapped_parts(expression) {
+        Some((kept, wrapped, m)) if m == modulus => Some((kept, wrapped)),
+        _ if syntactically_within(expression, modulus as i128) => {
+            Some((AbstractExpression::Immediate(0), expression.clone()))
+        }
+        _ => None,
+    }
+}
+
+pub fn wrapping_step(prev: &AbstractExpression, cur: &AbstractExpression) -> Option<(i64, i64)> {
+    let (kept, wrapped, modulus) = wrapped_parts(cur)?;
+    let (prev_kept, prev_wrapped) = parts_at_modulus(prev, modulus)?;
+    if prev_kept != kept {
+        return None;
+    }
+    let AbstractExpression::Expression(_, inner, _) = &wrapped else {
+        return None;
+    };
+    let (cur_core, cur_constant) = split_constant(inner)?;
+    let step = if *cur_core == prev_wrapped {
+        cur_constant
+    } else {
+        let AbstractExpression::Expression(prev_op, prev_inner, prev_divisor) = &prev_wrapped
+        else {
+            return None;
+        };
+        if prev_op != "%" || **prev_divisor != AbstractExpression::Immediate(modulus) {
+            return None;
+        }
+        let (prev_core, prev_constant) = split_constant(prev_inner)?;
+        if prev_core != cur_core {
+            return None;
+        }
+        cur_constant.checked_sub(prev_constant)?
+    };
+    (step.rem_euclid(modulus) != 0).then_some((step.rem_euclid(modulus), modulus))
 }
 
 fn constant_step(prev: &AbstractExpression, cur: &AbstractExpression) -> Option<i64> {
@@ -980,6 +1118,21 @@ pub fn unsigned_range(e: &AbstractExpression) -> Option<(i64, i64)> {
                     let (a, b) = unsigned_range(left)?;
                     let (c, d) = unsigned_range(right)?;
                     Some((a.checked_add(c)?, b.checked_add(d)?))
+                }
+                "*" => {
+                    let (factor, scale) = match (constant(left), constant(right)) {
+                        (_, Some(scale)) => (left, scale),
+                        (Some(scale), None) => (right, scale),
+                        (None, None) => return None,
+                    };
+                    let (low, high) = unsigned_range(factor)?;
+                    let (a, b) = (low.checked_mul(scale)?, high.checked_mul(scale)?);
+                    Some((a.min(b), a.max(b)))
+                }
+                "/" => {
+                    let divisor = constant(right).filter(|d| *d > 0)?;
+                    let (low, high) = unsigned_range(left).filter(|(low, _)| *low >= 0)?;
+                    Some((low / divisor, high / divisor))
                 }
                 _ => None,
             }

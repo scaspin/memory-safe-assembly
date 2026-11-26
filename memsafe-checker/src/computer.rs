@@ -20,6 +20,7 @@ pub(crate) use simd::{
     arrangement_of, maxima_covering, range_fits_lane, split_vector_operands, vector_access_width,
     vector_index,
 };
+pub(crate) use sve::{VECTOR_BYTES, reads_the_vector_length, vector_lengths};
 
 pub const RETURN_TO: &str = "return_to";
 pub const MAX_EXPRESSION_NODES: usize = 150;
@@ -87,6 +88,7 @@ pub struct ARMCORTEXA {
     pristine_read_byte: i64,
     predicates: [Option<sve::ActiveLanes>; 16],
     vector_bytes_bounded: bool,
+    pinned_vector_bytes: Option<i64>,
 }
 
 #[derive(Debug, Clone)]
@@ -284,6 +286,7 @@ impl ARMCORTEXA {
             pristine_read_byte: 0,
             predicates: Default::default(),
             vector_bytes_bounded: false,
+            pinned_vector_bytes: None,
             last_executed: None,
             solver: EmptiedOnClone::new(solver),
         }

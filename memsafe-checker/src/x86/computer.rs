@@ -1,5 +1,6 @@
 use crate::common::*;
 use crate::machine::*;
+use crate::widening::multiple_of;
 use crate::x86::instruction_parser::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -8,6 +9,7 @@ use z3::*;
 
 mod flags;
 mod instructions;
+pub use instructions::BIT_SCAN;
 mod machine;
 mod memory;
 
@@ -37,6 +39,7 @@ pub struct X86_64 {
     pub registers: [RegisterValue; GPR_COUNT],
     loaded: [bool; GPR_COUNT],
     pub vectors: Box<[RegisterValue; VECTOR_COUNT]>,
+    upper_qwords: Box<[RegisterValue; VECTOR_COUNT]>,
     dword_lane_bounds: DwordLaneBounds,
     pub masks: [RegisterValue; MASK_COUNT],
     zero: Option<FlagValue>,
@@ -54,6 +57,8 @@ pub struct X86_64 {
     element_facts: ElementFacts,
     write_journal: Vec<CellWrite>,
     blind_stack_writes: Vec<(AbstractExpression, i64, i64)>,
+    stack_frames: BTreeSet<String>,
+    offset_frames: BTreeMap<String, String>,
     rw_queue: Vec<MemoryAccess>,
     unknown_counter: usize,
     stack_top: i64,
@@ -113,6 +118,7 @@ impl X86_64 {
             registers,
             loaded: [false; GPR_COUNT],
             vectors: Box::new(std::array::from_fn(|_| unknown())),
+            upper_qwords: Box::new(std::array::from_fn(|_| unknown())),
             dword_lane_bounds: Box::new(std::array::from_fn(|_| None)),
             masks: std::array::from_fn(|_| unknown()),
             zero: None,
@@ -130,6 +136,8 @@ impl X86_64 {
             element_facts: Rc::default(),
             write_journal: Vec::new(),
             blind_stack_writes: Vec::new(),
+            stack_frames: BTreeSet::new(),
+            offset_frames: BTreeMap::new(),
             rw_queue: Vec::new(),
             unknown_counter: 0,
             stack_top: 8,
@@ -141,6 +149,7 @@ impl X86_64 {
         let mut registers = self.registers.to_vec();
         registers.extend(self.vectors.iter().cloned());
         registers.extend(self.masks.iter().cloned());
+        registers.extend(self.upper_qwords.iter().cloned());
         (
             registers,
             self.zero.clone(),
@@ -166,14 +175,25 @@ impl X86_64 {
             if self.vectors[index] != value {
                 self.set_vector(index, value);
             }
-        } else {
+        } else if index < GPR_COUNT + VECTOR_COUNT + MASK_COUNT {
             self.masks[index - GPR_COUNT - VECTOR_COUNT] = value;
+        } else {
+            self.upper_qwords[index - GPR_COUNT - VECTOR_COUNT - MASK_COUNT] = value;
         }
     }
 
     pub fn set_vector(&mut self, index: usize, value: RegisterValue) {
         self.vectors[index] = value;
+        self.upper_qwords[index] = unknown();
         self.dword_lane_bounds[index] = None;
+    }
+
+    pub fn upper_qword(&self, index: usize) -> RegisterValue {
+        self.upper_qwords[index].clone()
+    }
+
+    pub fn set_upper_qword(&mut self, index: usize, value: RegisterValue) {
+        self.upper_qwords[index] = value;
     }
 
     pub fn dword_lane_bounds(&self) -> DwordLaneBounds {
@@ -209,8 +229,10 @@ impl X86_64 {
             self.registers[index].clone()
         } else if index < GPR_COUNT + VECTOR_COUNT {
             self.vectors[index - GPR_COUNT].clone()
-        } else {
+        } else if index < GPR_COUNT + VECTOR_COUNT + MASK_COUNT {
             self.masks[index - GPR_COUNT - VECTOR_COUNT].clone()
+        } else {
+            self.upper_qwords[index - GPR_COUNT - VECTOR_COUNT - MASK_COUNT].clone()
         }
     }
 
@@ -287,8 +309,13 @@ impl X86_64 {
     pub fn fingerprint(&self, with_flags: bool) -> String {
         use std::fmt::Write;
         let mut out = format!(
-            "{:?}|{:?}|{:?}|{:?}|{:?}|",
-            self.registers, self.loaded, self.vectors, self.dword_lane_bounds, self.masks
+            "{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|",
+            self.registers,
+            self.loaded,
+            self.vectors,
+            self.upper_qwords,
+            self.dword_lane_bounds,
+            self.masks
         );
         if with_flags {
             let _ = write!(
@@ -323,12 +350,28 @@ impl X86_64 {
         self.narrow_checked(&whole, width)
     }
 
+    fn select_within(&self, expression: &AbstractExpression, modulus: i64) -> bool {
+        let AbstractExpression::Abstract(name) = expression else {
+            return false;
+        };
+        self.select_definitions
+            .get(name)
+            .is_some_and(|(_, taken, otherwise)| {
+                [taken, otherwise]
+                    .iter()
+                    .all(|arm| syntactically_within(arm, modulus as i128))
+            })
+    }
+
     pub fn narrow_checked(&self, value: &RegisterValue, width: i64) -> RegisterValue {
         if width >= 8 || value.kind != RegisterKind::RegisterBase {
             return narrow(value, width, false);
         }
         let narrowed = narrow(value, width, false);
-        if narrowed.kind == RegisterKind::Immediate {
+        if narrowed.kind == RegisterKind::Immediate
+            || crate::widening::wrapped_parts(&value.expression())
+                .is_some_and(|(_, _, modulus)| modulus == 1i64 << (width * 8))
+        {
             return narrowed;
         }
         if syntactically_within(&value.expression(), 1i128 << (width * 8)) {
@@ -352,6 +395,11 @@ impl X86_64 {
             8 => self.registers[index] = value,
             4 => self.registers[index] = self.narrow_checked(&value, 4),
             _ => {
+                let value = if value.kind == RegisterKind::Number {
+                    self.unknown_of_bits(value, width * 8)
+                } else {
+                    value
+                };
                 let old = self.registers[index].clone();
                 let merged = match (old.kind.clone(), value.kind.clone()) {
                     (RegisterKind::Immediate, RegisterKind::Immediate) => {
@@ -369,20 +417,27 @@ impl X86_64 {
                     {
                         let modulus = AbstractExpression::Immediate(1i64 << (width * 8));
                         let whole = old.expression();
-                        let kept = generate_expression(
-                            "-",
-                            whole.clone(),
-                            generate_expression("%", whole, modulus.clone()),
-                        );
-                        RegisterValue::new(
+                        let kept = match split_at_modulus(&whole, 1i64 << (width * 8)) {
+                            Some((kept, _)) => kept,
+                            None => generate_expression(
+                                "-",
+                                whole.clone(),
+                                generate_expression("%", whole, modulus.clone()),
+                            ),
+                        };
+                        let low = value.expression();
+                        let low = if reduced_below(&low, 1i64 << (width * 8))
+                            || self.select_within(&low, 1i64 << (width * 8))
+                        {
+                            low
+                        } else {
+                            generate_expression("%", low, modulus.clone())
+                        };
+                        settled(RegisterValue::new(
                             RegisterKind::RegisterBase,
-                            Some(generate_expression(
-                                "+",
-                                kept,
-                                generate_expression("%", value.expression(), modulus),
-                            )),
+                            Some(generate_expression("+", kept, low)),
                             0,
-                        )
+                        ))
                     }
                     (RegisterKind::Number, new_kind)
                         if !high && new_kind != RegisterKind::Number =>
@@ -485,7 +540,7 @@ impl X86_64 {
     }
 
     pub fn substitute_symbol(&mut self, symbol: &str, value: &AbstractExpression) {
-        for i in 0..GPR_COUNT + VECTOR_COUNT + MASK_COUNT {
+        for i in 0..GPR_COUNT + 2 * VECTOR_COUNT + MASK_COUNT {
             if let Some(register) = respelled(&self.register_at(i), symbol, value) {
                 self.set_register_at(i, register);
             }
@@ -512,6 +567,34 @@ fn settled(value: RegisterValue) -> RegisterValue {
     }
 }
 
+fn reduced_below(expression: &AbstractExpression, modulus: i64) -> bool {
+    matches!(expression, AbstractExpression::Expression(op, _, divisor)
+        if op == "%" && matches!(**divisor, AbstractExpression::Immediate(d) if d == modulus))
+        || syntactically_within(expression, modulus as i128)
+}
+
+fn split_at_modulus(
+    whole: &AbstractExpression,
+    modulus: i64,
+) -> Option<(AbstractExpression, AbstractExpression)> {
+    if syntactically_within(whole, modulus as i128) {
+        return Some((AbstractExpression::Immediate(0), whole.clone()));
+    }
+    let AbstractExpression::Expression(op, left, right) = whole else {
+        return None;
+    };
+    if op != "+" {
+        return None;
+    }
+    if multiple_of(left, modulus) && reduced_below(right, modulus) {
+        Some(((**left).clone(), (**right).clone()))
+    } else if multiple_of(right, modulus) && reduced_below(left, modulus) {
+        Some(((**right).clone(), (**left).clone()))
+    } else {
+        None
+    }
+}
+
 pub fn narrow(value: &RegisterValue, width: i64, high: bool) -> RegisterValue {
     if width >= 8 {
         return value.clone();
@@ -529,6 +612,12 @@ pub fn narrow(value: &RegisterValue, width: i64, high: bool) -> RegisterValue {
         }
         RegisterKind::RegisterBase => {
             let whole = value.expression();
+            if !high
+                && let Some((_, low, modulus)) = crate::widening::wrapped_parts(&whole)
+                && modulus == 1i64 << bits
+            {
+                return settled(RegisterValue::new(RegisterKind::RegisterBase, Some(low), 0));
+            }
             let whole = if high {
                 generate_expression("/", whole, AbstractExpression::Immediate(256))
             } else {

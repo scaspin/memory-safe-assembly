@@ -11,6 +11,7 @@ const MAX_JUMP_HISTORY: usize = 30;
 const MIN_REVISITS_PER_BRANCH: usize = 20;
 const MAX_SPLIT_VALUES: usize = 4;
 const MAX_SELECT_CHAIN: usize = 16;
+const SELECT_REPEATS_BEFORE_BOUNDING: usize = 8;
 const SUMMARY_ITERATION: i64 = 3;
 const DECIDED_REPEATS_BEFORE_SUMMARY: usize = 3;
 const UNROLLING_INSTRUCTION_BUDGET: i64 = 200_000;
@@ -769,9 +770,55 @@ impl<M: Machine> Engine<M> {
                 .collect(),
         );
         let _bounds = ParameterBoundsInForce::install(&self.parameter_bounds.borrow());
+        let pristine = self
+            .reads_the_vector_length()
+            .then(|| self.fork_with_private_bookkeeping());
         let res = self.run(pc, 0);
         debug_assert!(self.scopes.is_empty(), "solver scopes left open");
-        res
+        match (res, pristine) {
+            (Err(symbolic), Some(pristine)) => {
+                log::info!(
+                    "the check failed with a symbolic vector length ({symbolic}); checking each length"
+                );
+                pristine.run_at_each_vector_length(pc)
+            }
+            (res, _) => res,
+        }
+    }
+
+    fn reads_the_vector_length(&self) -> bool {
+        self.program
+            .code
+            .iter()
+            .any(|instruction| M::reads_the_vector_length(instruction.opcode()))
+    }
+
+    fn run_at_each_vector_length(&self, pc: usize) -> std::io::Result<()> {
+        let mut failures: Vec<String> = Vec::new();
+        for length in crate::computer::vector_lengths() {
+            let pinned =
+                ast::Int::new_const(crate::computer::VECTOR_BYTES).eq(ast::Int::from_i64(length));
+            if self
+                .computer
+                .solver()
+                .check_assumptions(std::slice::from_ref(&pinned))
+                == SatResult::Unsat
+            {
+                continue;
+            }
+            let mut case = self.fork_with_private_bookkeeping();
+            case.computer.solver().assert(&pinned);
+            case.computer.pin_vector_length(length);
+            log::info!("checking with a {length}-byte vector length");
+            if let Err(e) = case.run(pc, 0) {
+                failures.push(format!("with a {length}-byte vector length: {e}"));
+            }
+        }
+        if failures.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::other(failures.join("; ")))
+        }
     }
 
     fn inside_static_loop(&self, pc: usize) -> bool {
@@ -1590,7 +1637,9 @@ impl<M: Machine> Engine<M> {
                 condition.clone().not()
             ))
         })?;
-        let pure_data = !self.computer.carries_code_address(&option1)
+        let forked = self.loops.forked_selects.contains(&pc);
+        let pure_data = !forked
+            && !self.computer.carries_code_address(&option1)
             && !self.computer.carries_code_address(&option2)
             && !self.computer.carries_region(&option1)
             && !self.computer.carries_region(&option2)
@@ -1622,10 +1671,12 @@ impl<M: Machine> Engine<M> {
                     || self.computer.carries_code_address(&option2);
                 if let Some(base) = option1.base.clone()
                     && !code_address
+                    && !forked
                     && option1.base == option2.base
                     && option1.kind == option2.kind
                 {
                     let name = format!("select_{}", self.computer.fresh_index());
+                    self.loops.select_sites.insert(name.clone(), pc);
                     self.computer.select_definitions_mut().insert(
                         name.clone(),
                         (
@@ -1647,10 +1698,12 @@ impl<M: Machine> Engine<M> {
                     return Ok(BranchOutcome::Next(pc + 1));
                 }
                 if !code_address
+                    && !forked
                     && !self.computer.carries_region(&option1)
                     && !self.computer.carries_region(&option2)
                 {
                     let name = format!("select_{}", self.computer.fresh_index());
+                    self.loops.select_sites.insert(name.clone(), pc);
                     self.computer.select_definitions_mut().insert(
                         name.clone(),
                         (
@@ -1659,26 +1712,52 @@ impl<M: Machine> Engine<M> {
                             option2.expression(),
                         ),
                     );
+                    let selected = self.bounded_repeated_select(pc, &name).unwrap_or_else(|| {
+                        RegisterValue::new(
+                            RegisterKind::RegisterBase,
+                            Some(AbstractExpression::Abstract(name)),
+                            0,
+                        )
+                    });
                     self.computer.set_register(
                         &register,
-                        RegisterKind::RegisterBase,
-                        Some(AbstractExpression::Abstract(name)),
-                        0,
+                        selected.kind,
+                        selected.base,
+                        selected.offset,
                     );
                     return Ok(BranchOutcome::Next(pc + 1));
                 }
                 self.select_history.push(pc);
+                let here = self.branch_point(pc, &condition);
+                let here_registers = here.state.0.clone();
                 let clone = &mut self.fork();
 
+                self.jump_history.push(JumpRecord {
+                    point: here.clone(),
+                    taken: true,
+                    resolved: false,
+                });
+                clone.jump_history.push(JumpRecord {
+                    point: here,
+                    taken: false,
+                    resolved: false,
+                });
                 self.add_constraint(condition.clone(), true);
                 self.computer
                     .set_register(&register, option1.kind, option1.base, option1.offset);
-                let res1 = self.run(pc + 1, depth + 1);
-
                 clone.add_constraint(condition, false);
                 clone
                     .computer
                     .set_register(&register, option2.kind, option2.base, option2.offset);
+                let selected = (0..M::Instruction::TRACKED_REGISTERS).find(|&i| {
+                    self.computer.register_at(i) != here_registers[i]
+                        || clone.computer.register_at(i) != here_registers[i]
+                });
+                if let Some(selected) = selected {
+                    self.loops.select_targets.insert(pc, selected);
+                    clone.loops.select_targets.insert(pc, selected);
+                }
+                let res1 = self.run(pc + 1, depth + 1);
                 let res2 = clone.run(pc + 1, depth + 1);
                 join_arms(res1, res2)
             }
@@ -1860,6 +1939,66 @@ impl<M: Machine> Engine<M> {
         None
     }
 
+    fn bounded_repeated_select(&mut self, pc: usize, name: &str) -> Option<RegisterValue> {
+        let (condition, taken, skipped) = self.computer.select_definitions().get(name)?.clone();
+        let repeats = {
+            let count = self.loops.select_repeats.entry(pc).or_insert(0);
+            *count += 1;
+            *count
+        };
+        let chained = [&taken, &skipped].iter().any(|arm| {
+            arm.get_abstracts().iter().any(|symbol| {
+                self.loops.bounded_selects.get(symbol) == Some(&pc)
+                    || self.loops.select_sites.get(symbol) == Some(&pc)
+            })
+        });
+        if repeats < SELECT_REPEATS_BEFORE_BOUNDING || !chained {
+            self.loops.select_sites.insert(name.to_string(), pc);
+            return None;
+        }
+        let compared: Vec<i64> = [&*condition.left, &*condition.right]
+            .into_iter()
+            .filter_map(|side| match side {
+                AbstractExpression::Immediate(k) => Some(*k),
+                _ => None,
+            })
+            .collect();
+        let candidates: Vec<AbstractExpression> = compared
+            .iter()
+            .flat_map(|k| [k - 1, *k, k + 1])
+            .map(AbstractExpression::Immediate)
+            .chain([taken, skipped])
+            .collect();
+        let value = AbstractExpression::Abstract(name.to_string());
+        let bound = |op: &str| {
+            candidates.iter().find(|candidate| {
+                self.proves_with_selects(AbstractComparison::new(
+                    op,
+                    value.clone(),
+                    (*candidate).clone(),
+                ))
+            })
+        };
+        let (low, high) = (bound(">=")?.clone(), bound("<=")?.clone());
+        let bounded = format!("bounded_select_{}", self.computer.fresh_index());
+        let symbol = AbstractExpression::Abstract(bounded.clone());
+        self.add_constraint(
+            AbstractComparison::new(">=", symbol.clone(), low.clone()),
+            true,
+        );
+        self.add_constraint(
+            AbstractComparison::new("<=", symbol.clone(), high.clone()),
+            true,
+        );
+        log::info!("line {pc} keeps selecting, bounding it between {low} and {high}");
+        self.loops.bounded_selects.insert(bounded, pc);
+        Some(RegisterValue::new(
+            RegisterKind::RegisterBase,
+            Some(symbol),
+            0,
+        ))
+    }
+
     fn merge_branch_arms(
         &mut self,
         pc: usize,
@@ -1914,11 +2053,13 @@ impl<M: Machine> Engine<M> {
                     if_fallen.expression(),
                 ),
             );
-            merged.0[i] = RegisterValue::new(
-                RegisterKind::RegisterBase,
-                Some(AbstractExpression::Abstract(name)),
-                0,
-            );
+            merged.0[i] = self.bounded_repeated_select(pc, &name).unwrap_or_else(|| {
+                RegisterValue::new(
+                    RegisterKind::RegisterBase,
+                    Some(AbstractExpression::Abstract(name)),
+                    0,
+                )
+            });
         }
         let flags_agree = (&taken.1, &taken.2, &taken.3, &taken.4)
             == (&fallen.1, &fallen.2, &fallen.3, &fallen.4);
@@ -2747,7 +2888,9 @@ mod tests {
             free_registers: Vec::new(),
             free_flags: Vec::new(),
             nonnegative: Vec::new(),
-            guards: vec![replayed],
+            guards: vec![replayed.clone()],
+            tied_while_staying: Vec::new(),
+            floors: Vec::new(),
         };
         let next_round = |by: i64| {
             let mut next = generalized.clone();
@@ -2758,8 +2901,8 @@ mod tests {
             ));
             next
         };
-        assert!(engine.round_covers(&generalized, &next_round(0), &generalization));
-        assert!(!engine.round_covers(&generalized, &next_round(16), &generalization));
+        assert!(engine.round_covers(&generalized, &next_round(0), &generalization, &replayed));
+        assert!(!engine.round_covers(&generalized, &next_round(16), &generalization, &replayed));
     }
 
     #[test]

@@ -453,7 +453,7 @@ fn parse_memory(text: &str) -> Option<MemoryOperand> {
     if let Some((seg, rest)) = text.split_once(':')
         && parse_register(seg) == Some(Register::Segment)
     {
-        segment = true;
+        segment = matches!(seg.trim(), "%fs" | "%gs");
         text = rest;
     }
     let open = text.rfind('(')?;

@@ -1305,6 +1305,18 @@ impl AbstractExpression {
         }
     }
 
+    pub fn applies(&self, operator: &str) -> bool {
+        match self {
+            AbstractExpression::Expression(op, arg1, arg2) => {
+                op == operator || arg1.applies(operator) || arg2.applies(operator)
+            }
+            AbstractExpression::Register(reg) => {
+                reg.base.as_ref().is_some_and(|e| e.applies(operator))
+            }
+            _ => false,
+        }
+    }
+
     pub fn contains_expression(&self, expr: &AbstractExpression) -> bool {
         if self == expr {
             return true;

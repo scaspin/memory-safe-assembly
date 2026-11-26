@@ -16,9 +16,8 @@ fn OPENSSL_ia32_cpuid(cap: &mut [u32; 10]) -> u64;
 #[bums_macros::check_mem_safe("x86_64cpuid.S", out.as_mut_ptr(), out.len(), [out.len() >= 1])]
 fn OPENSSL_instrument_bus(out: &mut [u32]) -> usize;
 
-#[bums_macros::check_mem_safe("x86_64cpuid.S", out.as_mut_ptr(), out.len(), max)]
+#[bums_macros::check_mem_safe("x86_64cpuid.S", rejects, out.as_mut_ptr(), out.len(), max, [out.len() >= 1, max >= 1])]
 fn OPENSSL_instrument_bus2(out: &mut [u32], max: usize) -> usize;
-
 #[bums_macros::check_mem_safe("x86_64cpuid.S", buf.as_mut_ptr(), buf.len())]
 fn OPENSSL_ia32_rdrand_bytes(buf: &mut [u8]) -> usize;
 
@@ -58,10 +57,10 @@ fn aesni_xts_encrypt(input: &[u8], output: &mut [u8], key1: &([u32; 60], u32), k
 #[bums_macros::check_mem_safe("aesni-x86_64.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1 as *const _, key2 as *const _, iv.as_ptr(), [key1.1 == 9 || key1.1 == 13, key2.1 == key1.1, input.len() >= 16, input.len() == output.len()])]
 fn aesni_xts_decrypt(input: &[u8], output: &mut [u8], key1: &([u32; 60], u32), key2: &([u32; 60], u32), iv: &[u8; 16]);
 
-#[bums_macros::check_mem_safe("aesni-x86_64.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key as *const _, start, offset.as_mut_ptr(), l.as_ptr(), checksum.as_mut_ptr(), [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len(), start >= 1])]
+#[bums_macros::check_mem_safe("aesni-x86_64.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key as *const _, start, offset.as_mut_ptr(), l.as_ptr(), checksum.as_mut_ptr(), [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len(), start >= 1, start <= 4611686018427387904])]
 fn aesni_ocb_encrypt(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), start: u64, offset: &mut [u8; 16], l: &[u8; 1024], checksum: &mut [u8; 16]);
 
-#[bums_macros::check_mem_safe("aesni-x86_64.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key as *const _, start, offset.as_mut_ptr(), l.as_ptr(), checksum.as_mut_ptr(), [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len(), start >= 1])]
+#[bums_macros::check_mem_safe("aesni-x86_64.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key as *const _, start, offset.as_mut_ptr(), l.as_ptr(), checksum.as_mut_ptr(), [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len(), start >= 1, start <= 4611686018427387904])]
 fn aesni_ocb_decrypt(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), start: u64, offset: &mut [u8; 16], l: &[u8; 1024], checksum: &mut [u8; 16]);
 
 #[bums_macros::check_mem_safe("aesni-gcm-x86_64.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key as *const _, ivec.as_mut_ptr(), xi.as_mut_ptr(), [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() == output.len()])]
@@ -157,11 +156,23 @@ fn ossl_aes_gcm_setiv_avx512(key: &([u32; 60], u32), ctx: &mut [u64; 56], iv: &[
 #[bums_macros::check_mem_safe("aes-gcm-avx512.S", ctx.as_mut_ptr(), aad.as_ptr(), aad.len())]
 fn ossl_aes_gcm_update_aad_avx512(ctx: &mut [u64; 56], aad: &[u8]);
 
-#[bums_macros::check_mem_safe("aes-gcm-avx512.S", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
+#[bums_macros::check_mem_safe("aes-gcm-avx512.S", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 9, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
 fn ossl_aes_gcm_encrypt_avx512(key: &([u32; 60], u32), ctx: &mut [u64; 56], blocklen: &mut (u32, u32), input: &[u8], output: &mut [u8]);
 
-#[bums_macros::check_mem_safe("aes-gcm-avx512.S", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
+#[bums_macros::check_mem_safe("aes-gcm-avx512.S", symbol = "ossl_aes_gcm_encrypt_avx512", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 11, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
+fn ossl_aes_gcm_encrypt_avx512_192(key: &([u32; 60], u32), ctx: &mut [u64; 56], blocklen: &mut (u32, u32), input: &[u8], output: &mut [u8]);
+
+#[bums_macros::check_mem_safe("aes-gcm-avx512.S", symbol = "ossl_aes_gcm_encrypt_avx512", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 13, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
+fn ossl_aes_gcm_encrypt_avx512_256(key: &([u32; 60], u32), ctx: &mut [u64; 56], blocklen: &mut (u32, u32), input: &[u8], output: &mut [u8]);
+
+#[bums_macros::check_mem_safe("aes-gcm-avx512.S", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 9, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
 fn ossl_aes_gcm_decrypt_avx512(key: &([u32; 60], u32), ctx: &mut [u64; 56], blocklen: &mut (u32, u32), input: &[u8], output: &mut [u8]);
+
+#[bums_macros::check_mem_safe("aes-gcm-avx512.S", symbol = "ossl_aes_gcm_decrypt_avx512", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 11, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
+fn ossl_aes_gcm_decrypt_avx512_192(key: &([u32; 60], u32), ctx: &mut [u64; 56], blocklen: &mut (u32, u32), input: &[u8], output: &mut [u8]);
+
+#[bums_macros::check_mem_safe("aes-gcm-avx512.S", symbol = "ossl_aes_gcm_decrypt_avx512", key as *const _, ctx.as_mut_ptr(), blocklen as *mut _, input.as_ptr(), input.len(), output.as_mut_ptr(), [key.1 == 13, input.len() == output.len(), blocklen.0 < 16, blocklen.1 == 0])]
+fn ossl_aes_gcm_decrypt_avx512_256(key: &([u32; 60], u32), ctx: &mut [u64; 56], blocklen: &mut (u32, u32), input: &[u8], output: &mut [u8]);
 
 #[bums_macros::check_mem_safe("aes-gcm-avx512.S", ctx.as_mut_ptr(), blocklen, [blocklen < 16])]
 fn ossl_aes_gcm_finalize_avx512(ctx: &mut [u64; 56], blocklen: u32);
@@ -172,8 +183,11 @@ fn ossl_gcm_gmult_avx512(xi: &mut [u64; 2], ctx: &[u64; 56]);
 #[bums_macros::check_mem_safe("ghash-x86_64.S", xi.as_mut_ptr(), htable.as_ptr())]
 fn gcm_gmult_4bit(xi: &mut [u64; 2], htable: &[u128; 16]);
 
-#[bums_macros::check_mem_safe("ghash-x86_64.S", xi.as_mut_ptr(), htable.as_ptr(), input.as_ptr(), input.len(), [input.len() >= 16, input.len() % 16 == 0])]
+#[bums_macros::check_mem_safe("ghash-x86_64.S", rejects, xi.as_mut_ptr(), htable.as_ptr(), input.as_ptr(), input.len(), [input.len() >= 16, input.len() % 16 == 0])]
 fn gcm_ghash_4bit(xi: &mut [u64; 2], htable: &[u128; 16], input: &[u8]);
+
+#[bums_macros::check_mem_safe("ghash-x86_64.S", symbol = "gcm_ghash_4bit", xi.as_mut_ptr().add(1), htable.as_ptr(), input.as_ptr(), input.len(), [input.len() >= 16, input.len() % 16 == 0])]
+fn gcm_ghash_4bit_padded(xi: &mut [u64; 3], htable: &[u128; 16], input: &[u8]);
 
 #[bums_macros::check_mem_safe("ghash-x86_64.S", htable.as_mut_ptr(), h.as_ptr())]
 fn gcm_init_clmul(htable: &mut [u128; 16], h: &[u64; 2]);
@@ -493,8 +507,11 @@ fn xor128_encrypt_n_pad(out: &mut [u8], input: &[u8], otp: &mut [u8]) -> usize;
 #[bums_macros::check_mem_safe("poly1305-x86_64.S", out.as_mut_ptr(), input.as_ptr(), otp.as_mut_ptr(), input.len(), [input.len() >= 1, out.len() == input.len(), otp.len() == (input.len() + 15) / 16 * 16])]
 fn xor128_decrypt_n_pad(out: &mut [u8], input: &[u8], otp: &mut [u8]) -> usize;
 
-#[bums_macros::check_mem_safe("rc4-x86_64.S", key.as_mut_ptr(), input.len(), input.as_ptr(), output.as_mut_ptr(), [input.len() == output.len()])]
+#[bums_macros::check_mem_safe("rc4-x86_64.S", key.as_mut_ptr(), input.len(), input.as_ptr(), output.as_mut_ptr(), [input.len() == output.len(), key[..] <= 255])]
 fn RC4(key: &mut [u32; 258], input: &[u8], output: &mut [u8]);
+
+#[bums_macros::check_mem_safe("rc4-x86_64.S", symbol = "RC4", key.as_mut_ptr(), input.len(), input.as_ptr(), output.as_mut_ptr(), [input.len() == output.len(), key[66] == 4294967295])]
+fn RC4_char_layout(key: &mut [u32; 258], input: &[u8], output: &mut [u8]);
 
 #[bums_macros::check_mem_safe("rc4-x86_64.S", key.as_mut_ptr(), data.len(), data.as_ptr(), [data.len() >= 1, data.len() <= 256])]
 fn RC4_set_key(key: &mut [u32; 258], data: &[u8]);
@@ -502,8 +519,8 @@ fn RC4_set_key(key: &mut [u32; 258], data: &[u8]);
 #[bums_macros::check_mem_safe("rc4-x86_64.S")]
 fn RC4_options() -> usize;
 
-#[bums_macros::check_mem_safe("rc4-md5-x86_64.S", key.as_mut_ptr(), input.as_ptr(), output.as_mut_ptr(), ctx.as_mut_ptr(), md.as_ptr(), input.len() / 64, [input.len() >= 64, input.len() % 64 == 0, output.len() == input.len(), md.len() == input.len()])]
-fn rc4_md5_enc(key: &mut [u32; 258], input: &[u8], output: &mut [u8], ctx: &mut [u32; 4], md: &[u8]);
+#[bums_macros::check_mem_safe("rc4-md5-x86_64.S", key as *mut _, input.as_ptr(), output.as_mut_ptr(), ctx.as_mut_ptr(), md.as_ptr(), input.len() / 64, [key.0 % 32 == 31, input.len() >= 64, input.len() % 64 == 0, output.len() == input.len(), md.len() == input.len()])]
+fn rc4_md5_enc(key: &mut (u32, u32, [u32; 256]), input: &[u8], output: &mut [u8], ctx: &mut [u32; 4], md: &[u8]);
 
 #[bums_macros::check_mem_safe("sha1-x86_64.S", ctx.as_mut_ptr(), input.as_ptr(), input.len() / 64, [input.len() >= 64, input.len() % 64 == 0])]
 fn sha1_block_data_order(ctx: &mut [u32; 5], input: &[u8]);

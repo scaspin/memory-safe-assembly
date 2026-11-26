@@ -213,6 +213,10 @@ pub trait Machine: Clone {
     fn fresh_index(&mut self) -> usize;
     fn substitute_symbol(&mut self, symbol: &str, value: &AbstractExpression);
     fn allow_table_splits(&mut self, _allowed: bool) {}
+    fn pin_vector_length(&mut self, _bytes: i64) {}
+    fn reads_the_vector_length(_opcode: &str) -> bool {
+        false
+    }
     fn stack_pointer_at_return(&self) -> (RegisterValue, i64);
 
     fn check_stack_pointer_restored(&self, pc: usize) -> Result<(), String> {

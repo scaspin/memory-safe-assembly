@@ -1,6 +1,94 @@
 use crate::machine::*;
 use crate::x86::computer::*;
 
+fn operand_names_gpr(operand: &Operand, register: usize) -> bool {
+    let names =
+        |r: &Option<Register>| matches!(r, Some(Register::Gpr { index, .. }) if *index == register);
+    match operand {
+        Operand::Register(Register::Gpr { index, .. }) => *index == register,
+        Operand::Memory(memory) => names(&memory.base) || names(&memory.index),
+        _ => false,
+    }
+}
+
+const STRING_STEMS: [&str; 7] = ["movs", "stos", "lods", "cmps", "scas", "ins", "outs"];
+
+fn implicit_gprs(instruction: &Instruction) -> Option<&'static [usize]> {
+    let m = instruction.mnemonic.as_str();
+    let repeated = instruction.prefixes.iter().any(|p| p.starts_with("rep"));
+    let string = STRING_STEMS
+        .iter()
+        .any(|stem| m == *stem || (m.starts_with(stem) && m.len() == stem.len() + 1));
+    if (repeated && m != "ret") || string {
+        return Some(&[RAX, RCX, RSI, RDI]);
+    }
+    Some(match m {
+        "mul" | "div" | "idiv" | "cqo" | "cqto" | "cdq" | "cltd" | "cwd" | "cwtd" | "cbw"
+        | "cbtw" | "cwde" | "cwtl" | "cdqe" | "cltq" | "in" | "out" => &[RAX, RDX],
+        "imul" if instruction.operands.len() == 1 => &[RAX, RDX],
+        "ret" => &[RAX, RDX],
+        "mulx" => &[RDX],
+        "cmpxchg" => &[RAX],
+        "cmpxchg8b" | "cmpxchg16b" => &[RAX, RCX, RDX, RBX],
+        "cpuid" | "rdtsc" | "rdtscp" | "rdpid" | "xgetbv" | "monitor" | "mwait" => &[RAX, RCX, RDX],
+        "pcmpestri" | "pcmpestrm" | "vpcmpestri" | "vpcmpestrm" => &[RAX, RDX],
+        "loop" | "loope" | "loopne" | "loopz" | "loopnz" | "jrcxz" | "jecxz" => &[RCX],
+        "xlat" | "xlatb" => &[RAX, RBX],
+        "leave" => &[RBP],
+        "maskmovdqu" | "vmaskmovdqu" => &[RDI],
+        "syscall" | "sysenter" | "int" | "int3" | "rdmsr" | "wrmsr" | "xsave" | "xrstor"
+        | "xsaveopt" | "xsavec" | "xrstors" | "xsaves" => return None,
+        _ if m.starts_with("bums.") => return None,
+        _ => &[],
+    })
+}
+
+fn writes_its_destination_only(instruction: &Instruction) -> bool {
+    let m = instruction.mnemonic.as_str();
+    let stem = m.strip_prefix('v').unwrap_or(m);
+    matches!(
+        m,
+        "mov"
+            | "movabs"
+            | "lea"
+            | "pop"
+            | "rdrand"
+            | "rdseed"
+            | "pext"
+            | "pdep"
+            | "andn"
+            | "bzhi"
+            | "bextr"
+            | "shlx"
+            | "shrx"
+            | "sarx"
+            | "rorx"
+            | "popcnt"
+            | "lzcnt"
+            | "tzcnt"
+            | "blsi"
+            | "blsr"
+            | "blsmsk"
+    ) || m.starts_with("movzx")
+        || m.starts_with("movsx")
+        || (m == "imul" && instruction.operands.len() == 3)
+        || matches!(
+            stem,
+            "movd"
+                | "movq"
+                | "pextrb"
+                | "pextrw"
+                | "pextrd"
+                | "pextrq"
+                | "pmovmskb"
+                | "movmskps"
+                | "movmskpd"
+        )
+        || m.starts_with("cvt") && m.contains("2si")
+        || m.starts_with("vcvt") && m.contains("2si")
+        || (m.starts_with("kmov") && instruction.operands.len() == 2)
+}
+
 fn is_label(text: &str) -> bool {
     text.strip_suffix(':')
         .is_some_and(|l| !l.is_empty() && !l.contains(char::is_whitespace) && !l.contains('"'))
@@ -189,7 +277,79 @@ impl MachineInstruction for Instruction {
         !self.is_label() && self.flow() == Flow::Next && !self.may_select()
     }
 
+    const TRACKED_REGISTERS: usize = GPR_COUNT;
+
+    fn data_only(&self) -> bool {
+        const DATA_MNEMONICS: &[&str] = &[
+            "mov", "movzxb", "movzxw", "movsxb", "movsxw", "movsxl", "lea", "add", "sub", "adc",
+            "sbb", "and", "or", "xor", "not", "neg", "inc", "dec", "shl", "sal", "shr", "sar",
+            "rol", "ror", "cmp", "test", "bswap", "imul",
+        ];
+        let m = self.mnemonic.as_str();
+        let listed = DATA_MNEMONICS.contains(&m)
+            || condition_code(m, "cmov").is_some()
+            || condition_code(m, "set").is_some();
+        let operands_are_plain = self.operands.iter().all(|operand| match operand {
+            Operand::Immediate(_) => true,
+            Operand::Register(Register::Gpr { index, .. }) => *index != RSP,
+            Operand::Memory(_) => m == "lea",
+            _ => false,
+        });
+        !self.is_label()
+            && self.prefixes.is_empty()
+            && listed
+            && operands_are_plain
+            && implicit_gprs(self).is_some()
+    }
+
+    fn mentions(&self, register: usize) -> bool {
+        if self.is_label() {
+            return false;
+        }
+        register == RSP
+            || self
+                .operands
+                .iter()
+                .any(|operand| operand_names_gpr(operand, register))
+            || match implicit_gprs(self) {
+                Some(implicit) => implicit.contains(&register),
+                None => true,
+            }
+    }
+
+    fn overwrites_without_reading(&self, register: usize) -> bool {
+        if self.is_label() || register == RSP {
+            return false;
+        }
+        let Some((Operand::Register(Register::Gpr { index, width, high }), sources)) =
+            self.operands.split_last()
+        else {
+            return false;
+        };
+        if *index != register || *width < 4 || *high {
+            return false;
+        }
+        let implicitly_read =
+            implicit_gprs(self).is_none_or(|implicit| implicit.contains(&register));
+        if implicitly_read {
+            return false;
+        }
+        let zero_idiom = matches!(self.mnemonic.as_str(), "xor" | "sub")
+            && sources.len() == 1
+            && sources[0] == *self.operands.last().expect("split_last found it");
+        zero_idiom
+            || (writes_its_destination_only(self)
+                && !sources
+                    .iter()
+                    .any(|operand| operand_names_gpr(operand, register)))
+    }
+
     fn flag_zero_latch(code: &[Self], branch_pc: usize) -> Option<(&'static str, Operand, i64)> {
+        let setter = code.get(branch_pc.checked_sub(1)?)?;
+        let increments_by_one = matches!(
+            (setter.mnemonic.as_str(), setter.operands.as_slice()),
+            ("add", [Operand::Immediate(1), Operand::Register(_)])
+        );
         let op = match code.get(branch_pc)?.mnemonic.as_str() {
             "jne" | "jnz" => "!=",
             "je" | "jz" => "==",
@@ -197,9 +357,10 @@ impl MachineInstruction for Instruction {
             "jge" | "jnl" => "<=",
             "jl" | "jnge" => ">",
             "jle" | "jng" => ">=",
+            "jae" | "jnb" | "jnc" if increments_by_one => "!=",
+            "jb" | "jc" | "jnae" if increments_by_one => "==",
             _ => return None,
         };
-        let setter = code.get(branch_pc.checked_sub(1)?)?;
         let counter = match (setter.mnemonic.as_str(), setter.operands.as_slice()) {
             ("add" | "sub", [Operand::Immediate(_), Operand::Register(counter)])
             | ("inc" | "dec", [Operand::Register(counter)]) => counter,
@@ -265,6 +426,8 @@ impl Machine for X86_64 {
         pc: usize,
         instruction: &Instruction,
     ) -> Result<ExecuteReturnType<Operand>, String> {
+        let stack_pointer = self.registers[RSP].clone();
+        self.registers[RSP] = self.rebased_stack_pointer(stack_pointer);
         X86_64::execute(self, pc, instruction)
     }
 
@@ -380,6 +543,12 @@ impl Machine for X86_64 {
     }
 
     fn add_data_symbol(&mut self, name: &str, section: &str, offset: i64, _size: Option<i64>) {
+        if super::EXTERNAL_REGIONS
+            .iter()
+            .any(|(external, _)| *external == name)
+        {
+            self.memory.remove(name);
+        }
         self.memory_labels
             .insert(name.to_string(), (section.to_string(), offset));
     }

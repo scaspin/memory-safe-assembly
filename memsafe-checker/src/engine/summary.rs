@@ -997,8 +997,49 @@ pub(super) fn continues_while_nonzero(
             || (*continuing.right == zero && is_walked(&continuing.left)))
 }
 
+pub(super) fn continues_while_above(
+    continuing: &AbstractComparison,
+    walked: &RegisterValue,
+    bound: i64,
+) -> Option<i64> {
+    if continues_while_nonzero(continuing, walked, bound) {
+        return Some(0);
+    }
+    let peeled = |e: &AbstractExpression| match e {
+        AbstractExpression::Expression(op, inner, width)
+            if op == "zext" && **width == AbstractExpression::Immediate(64) =>
+        {
+            (**inner).clone()
+        }
+        other => other.clone(),
+    };
+    let is_walked = |e: &AbstractExpression| matches!(peeled(e), AbstractExpression::Register(r) if *r == *walked);
+    let floor = |e: &AbstractExpression| match peeled(e) {
+        AbstractExpression::Immediate(c) if c >= 0 => Some(c),
+        AbstractExpression::Register(r)
+            if r.kind == RegisterKind::Immediate && r.base.is_none() && r.offset >= 0 =>
+        {
+            Some(r.offset)
+        }
+        _ => None,
+    };
+    match continuing.op.as_str() {
+        ">" if is_walked(&continuing.left) => floor(&continuing.right),
+        "<" if is_walked(&continuing.right) => floor(&continuing.left),
+        _ => None,
+    }
+}
+
 pub(super) fn at_least_zero(register: &RegisterValue) -> AbstractComparison {
-    AbstractComparison::new(">=", value_of(register), AbstractExpression::Immediate(0))
+    at_least(register, 0)
+}
+
+pub(super) fn at_least(register: &RegisterValue, floor: i64) -> AbstractComparison {
+    AbstractComparison::new(
+        ">=",
+        value_of(register),
+        AbstractExpression::Immediate(floor),
+    )
 }
 
 fn trip_facts(
@@ -1083,7 +1124,6 @@ fn facts_for_exit<L>(
     (record, ghosts): (&JumpRecord<L>, &[Ghost]),
     counter: &LoopCounter,
     invariants: &[LoopInvariant],
-    bounded: bool,
     landings: &mut Vec<(AbstractComparison, AbstractComparison)>,
 ) -> Vec<AbstractComparison> {
     let states = (record.point.state.0.as_slice(), ghosts);
@@ -1095,9 +1135,6 @@ fn facts_for_exit<L>(
     let Some(op) = bound_toward(&step) else {
         return Vec::new();
     };
-    if bounded && !is_ordered(&branch.op) {
-        return Vec::new();
-    }
     let at_equality = continues_at_equality(&branch.op, record.taken);
     let trips = counter.total_for(record.point.pc);
     let distance = generate_expression(
@@ -1200,7 +1237,11 @@ fn held_on_the_cycle<L>(
     };
     let exit_step = |r: &RegisterValue| step_at_exit(r, states, invariants);
     let (exit, walker, step) = trip_of(branch, &exit_step)?;
-    if !is_unsigned(walker) && !tests_a_signed_word {
+    let continues_while_apart = matches!(
+        (branch.op.as_str(), record.taken),
+        ("==", false) | ("!=", true)
+    );
+    if !is_unsigned(walker) && !tests_a_signed_word && !continues_while_apart {
         return None;
     }
     let exit_anchor = anchored_at_exit(exit, states, invariants);
@@ -1367,9 +1408,53 @@ pub(super) fn summarize<L>(
                     },
                 ));
             }
-            LoopInvariant::Within(bound) => {
+            LoopInvariant::Wrapping(step, modulus) => {
+                let Some((kept, wrapped)) = parts_at_modulus(&value_of(cur), modulus) else {
+                    let widened = counter.symbol(LoopRole::Widened(i)).to_string();
+                    updates.push((i, RegisterValue::new_empty(&widened)));
+                    continue;
+                };
+                let rounds = generate_expression(
+                    "-",
+                    counter.expression(),
+                    AbstractExpression::Immediate(SUMMARY_ITERATION),
+                );
+                let advanced = generate_expression(
+                    "+",
+                    wrapped,
+                    generate_expression("*", AbstractExpression::Immediate(step), rounds),
+                );
+                updates.push((
+                    i,
+                    RegisterValue {
+                        kind: RegisterKind::RegisterBase,
+                        base: Some(generate_expression(
+                            "+",
+                            kept,
+                            generate_expression(
+                                "%",
+                                advanced,
+                                AbstractExpression::Immediate(modulus),
+                            ),
+                        )),
+                        offset: 0,
+                    },
+                ));
+            }
+            LoopInvariant::Within(bound) | LoopInvariant::Strided(bound, _, _) => {
                 let symbol = counter.symbol(LoopRole::Within(i)).to_string();
                 let value = AbstractExpression::Abstract(symbol.clone());
+                if let LoopInvariant::Strided(_, modulus, residue) = invariant {
+                    progress_facts.push(AbstractComparison::new(
+                        "==",
+                        generate_expression(
+                            "%",
+                            value.clone(),
+                            AbstractExpression::Immediate(modulus),
+                        ),
+                        AbstractExpression::Immediate(residue),
+                    ));
+                }
                 progress_facts.push(AbstractComparison::new(
                     ">=",
                     value.clone(),
@@ -1570,10 +1655,6 @@ pub(super) fn summarize<L>(
 
     let mut exit_facts = Vec::new();
     let mut landings = Vec::new();
-    let bounded = is_ordered(&condition.op)
-        && trip
-            .as_ref()
-            .is_some_and(|(_, _, step)| bound_toward(step).is_some());
     if let Some((exit, walker, step)) = trip {
         let distance = generate_expression(
             "-",
@@ -1643,13 +1724,7 @@ pub(super) fn summarize<L>(
     let exits = cycle.iter().map(|(r, _)| (r.point.pc, r.taken)).collect();
     let mut branch_facts = Vec::new();
     for (record, exit_ghosts) in cycle {
-        let held = facts_for_exit(
-            (record, exit_ghosts),
-            &counter,
-            &invariants,
-            bounded,
-            &mut landings,
-        );
+        let held = facts_for_exit((record, exit_ghosts), &counter, &invariants, &mut landings);
         branch_facts.extend(held.into_iter().map(|fact| (record.point.pc, fact)));
     }
     for (record, branch_ghosts) in walked {
@@ -1979,4 +2054,14 @@ pub(super) struct Generalization {
     pub(super) free_flags: Vec<usize>,
     pub(super) nonnegative: Vec<usize>,
     pub(super) guards: Vec<AbstractComparison>,
+    pub(super) tied_while_staying: Vec<TiedWhileStaying>,
+    pub(super) floors: Vec<(usize, i64)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct TiedWhileStaying {
+    pub(super) register: usize,
+    pub(super) leader: usize,
+    pub(super) offset: i64,
+    pub(super) continues_when: bool,
 }
