@@ -5,6 +5,7 @@ from pathlib import Path
 
 EVALUATION = Path(__file__).resolve().parents[1]
 ROOT = EVALUATION.parent
+PLAYGROUNDS = "playgrounds"
 X86 = "x86_64-apple-darwin"
 
 
@@ -31,11 +32,11 @@ class Suite:
 
 def _suite(name, crate, library, isa, case_study, domain, *flags, split=(), cost=1.0):
     target = ("--target", X86) if isa == "x86-64" else ()
-    return Suite(name, crate, library, isa, case_study, domain, target + flags, split, cost)
+    return Suite(name, f"{PLAYGROUNDS}/{crate}", library, isa, case_study, domain, target + flags, split, cost)
 
 
-BLAKE3_ASM = ("--asm-dir", "blake3-secp256k1-playground/asm")
-SECSEP_ASM = ("--asm-dir", "secsep-playground/asm")
+BLAKE3_ASM = ("--asm-dir", f"{PLAYGROUNDS}/blake3-secp256k1-playground/asm")
+SECSEP_ASM = ("--asm-dir", f"{PLAYGROUNDS}/secsep-playground/asm")
 
 BY_FILE_BLAKE3 = (("BLAKE3", "file", r"blake3"), ("secp256k1", "file", r"secp256k1"))
 BY_FILE_COMPRESSION = (("zlib-ng", "file", r"zlib_ng"), ("zstd", "file", r"zstd"))

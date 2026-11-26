@@ -334,17 +334,17 @@ struct Suite {
 }
 
 const SUITES: &[Suite] = &[
-    Suite { name: "awslc", crate_dir: "crypto-playground", domain: "crypto" },
-    Suite { name: "openssl", crate_dir: "openssl-playground", domain: "crypto" },
-    Suite { name: "corecrypto", crate_dir: "corecrypto-playground", domain: "crypto" },
-    Suite { name: "graviola", crate_dir: "graviola-playground", domain: "crypto" },
-    Suite { name: "bignum", crate_dir: "bignum-playground", domain: "crypto" },
-    Suite { name: "blake3", crate_dir: "blake3-secp256k1-playground", domain: "crypto" },
-    Suite { name: "candle", crate_dir: "candle-playground", domain: "numeric" },
-    Suite { name: "openblas", crate_dir: "openblas-playground", domain: "numeric" },
-    Suite { name: "compression", crate_dir: "compression-playground", domain: "compression" },
-    Suite { name: "ffmpeg", crate_dir: "ffmpeg-playground", domain: "media" },
-    Suite { name: "rav1d", crate_dir: "rav1d-playground", domain: "media" },
+    Suite { name: "awslc", crate_dir: "playgrounds/crypto-playground", domain: "crypto" },
+    Suite { name: "openssl", crate_dir: "playgrounds/openssl-playground", domain: "crypto" },
+    Suite { name: "corecrypto", crate_dir: "playgrounds/corecrypto-playground", domain: "crypto" },
+    Suite { name: "graviola", crate_dir: "playgrounds/graviola-playground", domain: "crypto" },
+    Suite { name: "bignum", crate_dir: "playgrounds/bignum-playground", domain: "crypto" },
+    Suite { name: "blake3", crate_dir: "playgrounds/blake3-secp256k1-playground", domain: "crypto" },
+    Suite { name: "candle", crate_dir: "playgrounds/candle-playground", domain: "numeric" },
+    Suite { name: "openblas", crate_dir: "playgrounds/openblas-playground", domain: "numeric" },
+    Suite { name: "compression", crate_dir: "playgrounds/compression-playground", domain: "compression" },
+    Suite { name: "ffmpeg", crate_dir: "playgrounds/ffmpeg-playground", domain: "media" },
+    Suite { name: "rav1d", crate_dir: "playgrounds/rav1d-playground", domain: "media" },
 ];
 
 struct Found {
@@ -937,7 +937,7 @@ fn assemble(suite: &str, root: &Path, out_dir: &Path, asm_file: &str, symbols: &
         "bignum" => {
             build
                 .include(crate_dir.join("asm/include"))
-                .include(root.join("crypto-playground/include"))
+                .include(root.join("playgrounds/crypto-playground/include"))
                 .define("S2N_BN_HIDE_SYMBOLS", "1");
             find_source(&[crate_dir.join("asm/aarch64")], asm_file)?
         }

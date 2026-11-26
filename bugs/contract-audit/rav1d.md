@@ -1,7 +1,7 @@
 # rav1d playground contract audit (rav1d-int worktree, aarch64 NEON)
 
 Scope: `rav1d-int/rav1d-playground/src/asm/*.rs` (537 verified, 12 TIMEOUT, 1 FAIL). Callers: rav1d at
-`/Users/shai/Documents/Princeton/rav1d` (HEAD acd57b1b). Asm: `rav1d-playground/include/src/arm/64/*.S`.
+`/Users/shai/Documents/Princeton/rav1d` (HEAD acd57b1b). Asm: `playgrounds/rav1d-playground/include/src/arm/64/*.S`.
 16bpc families are only cross-checked against their 8bpc representative (the known stride-unit issue makes those verdicts lenient anyway).
 
 ## 1. Candidate bugs (NOT-UPHELD-UNSAFE)

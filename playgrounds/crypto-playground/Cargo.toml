@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bums_macros = { path = "../bums_macros" }
+bums_macros = { path = "../../bums_macros" }
 byteorder = "*"
 num-traits = "0.2.18"
 zeroize = "1.8.1"
@@ -14,5 +14,5 @@ aws-lc-rs = "*"
 aws-lc-sys = "0.44.0"
 
 [build-dependencies]
-bums_macros = { path = "../bums_macros" }
+bums_macros = { path = "../../bums_macros" }
 cc = "1.0.90"

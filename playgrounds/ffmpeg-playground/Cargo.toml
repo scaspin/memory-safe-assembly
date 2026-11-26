@@ -34,7 +34,7 @@ yuv2rgb = []
 probe = []
 
 [dependencies]
-bums_macros = { path = "../bums_macros" }
+bums_macros = { path = "../../bums_macros" }
 
 [build-dependencies]
 cc = "1.1.16"

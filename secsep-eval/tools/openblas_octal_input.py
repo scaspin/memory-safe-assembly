@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 EVAL = Path(__file__).resolve().parent.parent
-ASM = EVAL.parent / "openblas-playground" / "asm"
+ASM = EVAL.parent / "playgrounds" / "openblas-playground" / "asm"
 OUT = EVAL / "handasm"
 REG = {"rax": 0, "rcx": 1, "rdx": 2, "rbx": 3, "rsp": 4, "rbp": 5, "rsi": 6, "rdi": 7, "r8": 8, "r9": 9}
 CALLEE_SAVED = {3, 4, 5, 12, 13, 14, 15}

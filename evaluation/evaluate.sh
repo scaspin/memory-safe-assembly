@@ -94,10 +94,10 @@ stamp() { echo "=== $1  $(date '+%F %T')"; }
 suites() { (cd "$here" && "$python" -m report.suites); }
 
 prepare_corecrypto() {
-  local playground=$root/corecrypto-playground
+  local playground=$root/playgrounds/corecrypto-playground
   [[ -n $(ls -A "$playground/asm/aarch64" 2>/dev/null) ]] && return
   stamp "prepare: rendering corecrypto asm (licensed, never committed)"
-  (cd "$root" && git submodule update --init corecrypto-playground/corecrypto)
+  (cd "$root" && git submodule update --init playgrounds/corecrypto-playground/corecrypto)
   (cd "$playground" && "$python" import-corecrypto.py)
 }
 

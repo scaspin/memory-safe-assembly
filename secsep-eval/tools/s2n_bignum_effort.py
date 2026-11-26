@@ -5,7 +5,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 PROOFS = REPO / "s2n-bignum" / "arm" / "proofs"
-PLAYGROUND = REPO / "bignum-playground" / "src"
+PLAYGROUND = REPO / "playgrounds" / "bignum-playground" / "src"
 SWEEP = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "bums-bignum-2026-11-05.tsv"
 OUT = Path(__file__).resolve().parent.parent / "paper-data" / "data" / "s2n_bignum_vs_bums.csv"
 TOKEN = re.compile(r"[A-Za-z_]\w*|\d+|->|==|<=|>=|\S")

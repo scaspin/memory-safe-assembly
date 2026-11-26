@@ -1,6 +1,6 @@
 # ffmpeg-video contract audit (aarch64; h264, h264dsp, hevc, hevc_mc, vvc, vvc_alf, vp8, vp9, misc_video, pixel)
 
-FFmpeg ee8cbd7d. Asm = ffmpeg-playground/include/libavcodec/aarch64. (In progress: sections appended per module.)
+FFmpeg ee8cbd7d. Asm = playgrounds/ffmpeg-playground/include/libavcodec/aarch64. (In progress: sections appended per module.)
 
 ## Shared facts used below
 - Frame planes (get_buffer.c update_frame_pool): avcodec_align_dimensions2 aligns w to 16 / h to 32 for all YUV/GBR 8..16-bit formats used by these decoders (utils.c avcodec_align_dimensions2), linesize multiple of STRIDE_ALIGN (16 on aarch64 NEON), and each plane buffer gets `+16+STRIDE_ALIGN-1` bytes slack. H.264/VC1/VP5/VP6 also get `height += 2`, width >= 32.

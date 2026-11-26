@@ -3,8 +3,8 @@ use std::path::Path;
 use bums::loader::{DataValue, Listing};
 
 fn rav1d_listings() -> Vec<(String, Listing)> {
-    let dir =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../rav1d-playground/asm/disassembled-asm");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../playgrounds/rav1d-playground/asm/disassembled-asm");
     let mut listings = Vec::new();
     for entry in std::fs::read_dir(&dir).expect("rav1d disassembly is checked in") {
         let path = entry.unwrap().path();

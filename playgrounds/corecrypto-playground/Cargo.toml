@@ -20,4 +20,4 @@ mlkem = []
 probe = []
 
 [dependencies]
-bums_macros = { path = "../bums_macros" }
+bums_macros = { path = "../../bums_macros" }

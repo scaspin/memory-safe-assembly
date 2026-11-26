@@ -4,18 +4,18 @@ members = [
   "bums_annotations",
   "bums-check",
   "memsafe-checker",
-  "crypto-playground",
-  "bignum-playground",
-  "rav1d-playground",
-  "corecrypto-playground",
-  "graviola-playground",
-  "candle-playground",
-  "ffmpeg-playground",
-  "openblas-playground",
-  "compression-playground",
-  "blake3-secp256k1-playground",
-  "secsep-playground",
-  "openssl-playground"
+  "playgrounds/crypto-playground",
+  "playgrounds/bignum-playground",
+  "playgrounds/rav1d-playground",
+  "playgrounds/corecrypto-playground",
+  "playgrounds/graviola-playground",
+  "playgrounds/candle-playground",
+  "playgrounds/ffmpeg-playground",
+  "playgrounds/openblas-playground",
+  "playgrounds/compression-playground",
+  "playgrounds/blake3-secp256k1-playground",
+  "playgrounds/secsep-playground",
+  "playgrounds/openssl-playground"
 ]
 exclude = ["scrape-asm"]
 resolver = "2"

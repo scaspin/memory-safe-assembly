@@ -45,7 +45,7 @@ def classify(status, message):
 
 def curated_diagnoses():
     diagnoses = {}
-    path = ROOT / "compression-playground" / "unverified.tsv"
+    path = ROOT / "playgrounds" / "compression-playground" / "unverified.tsv"
     if path.exists():
         with open(path, newline="") as handle:
             for row in csv.DictReader(handle, delimiter="\t"):

@@ -12,7 +12,7 @@ OUT = EVAL / "paper-data"
 DATA, TABLES = OUT / "data", OUT / "tables"
 OCTAL_OUT = EVAL / "octal-out-clean"
 BENCH_SRC = EVAL / "secsep" / "benchmark" / "src"
-PLAYGROUND = EVAL.parent / "secsep-playground"
+PLAYGROUND = EVAL.parent / "playgrounds" / "secsep-playground"
 
 BENCHES = ["salsa20", "sha512", "chacha20", "x25519", "poly1305", "ed25519_sign"]
 PAPER_TABLE1 = {

@@ -2,7 +2,7 @@
 
 BUMS: a symbolic-execution engine (`memsafe-checker`, crate name `bums`) that proves memory
 safety of hand-written AArch64 and x86-64 assembly. `#[bums_macros::check_mem_safe(...)]`
-annotations in the `*-playground/` crates (crypto, bignum, corecrypto, graviola, rav1d, ffmpeg,
+annotations in the `playgrounds/*-playground/` crates (crypto, bignum, corecrypto, graviola, rav1d, ffmpeg,
 openblas, candle) run the checker at compile time, one Z3 symbolic execution per annotated
 function. The engine is generic over `Machine` (src/machine.rs); loop acceleration lives in
 src/engine/summary.rs and src/engine/loops.rs. FORMALISM.md describes the rules.
@@ -37,9 +37,9 @@ the annotation logic with the macro (`bums_annotations`), so verdicts are the ma
 
 ```
 cargo build --release -p bums-check
-target/release/bums-check corecrypto-playground --jobs 2 --out cc.tsv --log-dir cc-logs
-target/release/bums-check openblas-playground --target x86_64-apple-darwin
-target/release/bums-check ffmpeg-playground --features vp9 --filter '^ff_vp9_' --timeout 120
+target/release/bums-check playgrounds/corecrypto-playground --jobs 2 --out cc.tsv --log-dir cc-logs
+target/release/bums-check playgrounds/openblas-playground --target x86_64-apple-darwin
+target/release/bums-check playgrounds/ffmpeg-playground --features vp9 --filter '^ff_vp9_' --timeout 120
 ```
 
 Options: `--all-features`, `--no-default-features`, `--asm-dir DIR` (skip the build script),
@@ -51,8 +51,8 @@ over-read that relies on caller padding gets a `rejects` annotation with the exa
 a `<name>_padded` twin using `symbol = "<name>"`; never relax the exact one in place. `RUST_LOG=bums=info` goes into the per-function logs.
 
 Verdicts from a real build only appear with `--release`; debug builds turn them into
-proc-macro warnings that stable Rust drops. rav1d-playground/asm-status.tsv and
-ffmpeg-playground/asm-status.tsv record per-function results.
+proc-macro warnings that stable Rust drops. playgrounds/rav1d-playground/asm-status.tsv and
+playgrounds/ffmpeg-playground/asm-status.tsv record per-function results.
 
 ## Working style
 

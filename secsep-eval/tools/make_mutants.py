@@ -1,7 +1,7 @@
 import json,re,shutil,sys
 from pathlib import Path
 E=Path(__file__).resolve().parent.parent
-ASM=E.parent/'secsep-playground'/'asm'
+ASM=E.parent/'playgrounds'/'secsep-playground'/'asm'
 ANALYSIS=E/'secsep'/'benchmark'/'analysis'
 OUT=E/'mutation'
 MUTANTS=[
