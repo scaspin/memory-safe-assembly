@@ -827,7 +827,14 @@ const VECTOR_ONLY_ENCODINGS: [(u32, u32, &str); 27] = [
     (0xffff_fc00, 0xcec0_8400, "sm4e"),
 ];
 
+const POINTER_AUTHENTICATION_AND_BRANCH_TARGET_HINTS: [u32; 8] = [
+    0xd503233f, 0xd50323bf, 0xd503237f, 0xd50323ff, 0xd503241f, 0xd503245f, 0xd503249f, 0xd50324df,
+];
+
 pub fn decode_vector_only_word(word: u32) -> Option<String> {
+    if POINTER_AUTHENTICATION_AND_BRANCH_TARGET_HINTS.contains(&word) {
+        return Some("hint".to_string());
+    }
     let (_, _, opcode) = VECTOR_ONLY_ENCODINGS
         .iter()
         .find(|(mask, value, _)| word & mask == *value)?;

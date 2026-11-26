@@ -254,6 +254,24 @@ impl ARMCORTEXA {
     }
 
     pub fn vector_unknown(&mut self, dst_operand: &Operand) {
+        if let Operand::VectorAccess(_, index, arrangement, lane) = dst_operand
+            && self.simd_registers[*index].kind != RegisterKind::Number
+        {
+            let width = arrangement.lane_bytes();
+            let start = *lane as usize * width;
+            if start + width <= 16 {
+                let fresh = self.next_carry();
+                let register = &mut self.simd_registers[*index];
+                register.lane_range = None;
+                for byte in start..start + width {
+                    register.base[byte] = Some(AbstractExpression::Abstract(format!(
+                        "lane_byte_{fresh}_{byte}"
+                    )));
+                    register.offset[byte] = 0;
+                }
+                return;
+            }
+        }
         let mut dst = self.get_simd_register(dst_operand);
         dst.set_unknown();
         self.set_simd_register(dst_operand, dst);

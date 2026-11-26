@@ -524,6 +524,11 @@ impl<M: Machine> Engine<M> {
     }
 
     fn check_callee_saved_restored(&self, pc: usize) -> Result<(), String> {
+        if let Some(register) = self.computer.clobbered_callee_saved_vector() {
+            return Err(format!(
+                "line {pc}: callee-saved register {register} not restored on return"
+            ));
+        }
         for (index, entry) in self.callee_saved_at_entry.iter() {
             let value = self.computer.register_at(*index).expression();
             if value == *entry {
@@ -756,6 +761,7 @@ impl<M: Machine> Engine<M> {
                 );
             }
         }
+        self.computer.tag_callee_saved_vectors();
         self.callee_saved_at_entry = Rc::new(
             M::CALLEE_SAVED_REGISTERS
                 .iter()
@@ -831,6 +837,9 @@ impl<M: Machine> Engine<M> {
             branch.computer.solver().assert(&pinned);
             branch.substitute_symbol(symbol, &AbstractExpression::Immediate(*value));
             if let Err(e) = branch.run(pc, depth + 1) {
+                if self.fail_fast {
+                    return Err(e);
+                }
                 let text = e.to_string();
                 if !failures.contains(&text) {
                     failures.push(text);
@@ -886,13 +895,22 @@ impl<M: Machine> Engine<M> {
         pc: usize,
         cases: Vec<AbstractComparison>,
         depth: usize,
+        separate_worlds: bool,
     ) -> std::io::Result<()> {
         log::info!("splitting line {pc} over {} cases", cases.len());
+        let budget = self.steps_left.get();
         let mut failures: Vec<String> = Vec::new();
         for case in cases {
             let mut branch = self.fork();
+            if separate_worlds {
+                self.steps_left.set(budget);
+                branch.loop_history = Rc::new(RefCell::new(self.loop_history.borrow().clone()));
+            }
             branch.add_constraint(case, true);
             if let Err(e) = branch.run(pc, depth + 1) {
+                if self.fail_fast {
+                    return Err(e);
+                }
                 let text = e.to_string();
                 if !failures.contains(&text) {
                     failures.push(text);
@@ -1316,7 +1334,11 @@ impl<M: Machine> Engine<M> {
                                 return Ok(Step::Continue(pc + 1));
                             }
                         }
-                        self.split_cases(pc, cases, depth)?;
+                        self.split_cases(pc, cases, depth, false)?;
+                        Ok(Step::Stop)
+                    }
+                    ExecuteReturnType::SplitWorlds(cases) => {
+                        self.split_cases(pc, cases, depth, true)?;
                         Ok(Step::Stop)
                     }
                 },

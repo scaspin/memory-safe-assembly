@@ -20,6 +20,10 @@ pub const ARGUMENT_REGISTERS: [usize; 6] = [RDI, RSI, RDX, RCX, 8, 9];
 const EXTERNAL_REGIONS: [(&str, i64); 1] = [("OPENSSL_ia32cap_P", 16)];
 
 pub const STACK: &str = "sp";
+pub const ENTRY_STACK_ADDRESS: &str = "entry_stack_address";
+pub const ENTRY_STACK_ALIGNMENT: i64 = 16;
+pub const ENTRY_STACK_PHASE: i64 = 8;
+const WIDEST_ENTRY_PHASE_SPLIT: i64 = 16;
 pub const RETURN: &str = "return";
 pub const RETURN_TO: &str = "return_to";
 pub const RETURN_ADDRESS_BYTES: i64 = 8;
@@ -87,6 +91,12 @@ impl X86_64 {
         let max = ast::Int::from_i64(i64::MAX);
         let stack_max = ast::Int::new_const("MAX");
         solver.assert(stack_max.ge(&max));
+        let entry_address = ast::Int::new_const(ENTRY_STACK_ADDRESS);
+        solver.assert(
+            entry_address
+                .modulo(ast::Int::from_i64(ENTRY_STACK_ALIGNMENT))
+                .eq(ast::Int::from_i64(ENTRY_STACK_PHASE)),
+        );
 
         let mut memory = BTreeMap::new();
         let mut stack = MemorySafeRegion::new(abstract_of("MAX"), RegionType::RW);

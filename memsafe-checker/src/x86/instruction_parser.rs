@@ -712,6 +712,17 @@ pub fn decode_encoded(bytes: &[u8]) -> Option<String> {
         let lo = register_name(&gpr(low as usize, width));
         return Some(format!("mulx {source},%{lo},%{hi}"));
     }
+    if let [0x62, p0, p1, _, opcode, modrm, _] = bytes
+        && p0 & 0x0f == 0x03
+        && p1 & 0x07 == 0x05
+        && matches!(opcode, 0x70..=0x73)
+        && modrm >> 6 == 3
+    {
+        let inverted = !p0;
+        let reg = ((modrm >> 3) & 7) | ((inverted >> 7) & 1) << 3 | ((inverted >> 4) & 1) << 4;
+        let rm = (modrm & 7) | ((inverted >> 5) & 1) << 3 | ((inverted >> 6) & 1) << 4;
+        return Some(format!("bums.vector_op %xmm{rm},%xmm{reg}"));
+    }
     let mut i = 0;
     let mut operand_size = false;
     while i < bytes.len() && matches!(bytes[i], 0x66 | 0xf2 | 0xf3) {

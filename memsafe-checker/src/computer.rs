@@ -42,6 +42,8 @@ pub(crate) struct PendingAccess {
     access: String,
 }
 
+pub type SpilledCells = Vec<(i64, Option<RegisterValue>, Option<i64>)>;
+
 #[derive(Clone)]
 pub struct ARMCORTEXA {
     pub registers: [RegisterValue; 33],
@@ -64,6 +66,7 @@ pub struct ARMCORTEXA {
     findings: Rc<RefCell<Vec<String>>>,
     pending_path_checks: RefCell<PendingPathChecks>,
     register_spills: BTreeMap<(String, i64), (i64, RegisterValue)>,
+    vector_spills: BTreeMap<(String, i64), (i64, SpilledCells, SimdRegister)>,
     current_line: usize,
     table_offsets_this_instruction: Option<(String, AbstractExpression, Option<Vec<i64>>)>,
     alignment: i64,
@@ -262,6 +265,7 @@ impl ARMCORTEXA {
             findings: Rc::default(),
             pending_path_checks: RefCell::default(),
             register_spills: BTreeMap::new(),
+            vector_spills: BTreeMap::new(),
             current_line: 0,
             table_offsets_this_instruction: None,
             alignment: 4,

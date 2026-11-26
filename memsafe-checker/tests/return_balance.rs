@@ -83,3 +83,81 @@ fn a_path_that_runs_past_the_end_of_the_code_is_rejected() {
     }
     assert_eq!(outcome_of(&["start:", "ldr x0,[x1]", "ret"]), Ok(()));
 }
+
+fn assert_clobbers(lines: &[&str], register: &str) {
+    let outcome = outcome_of(lines);
+    assert!(
+        outcome.as_ref().is_err_and(|e| e.contains(&format!(
+            "callee-saved register {register} not restored on return"
+        ))),
+        "{lines:?}: {outcome:?}"
+    );
+}
+
+#[test]
+fn the_low_halves_of_v8_to_v15_must_survive_a_call() {
+    assert_clobbers(&["start:", "fmov d8, x2", "ret"], "d8");
+    assert_clobbers(&["start:", "eor v15.16b, v0.16b, v1.16b", "ret"], "d15");
+    assert_clobbers(
+        &[
+            "start:",
+            "stp d8,d9,[sp,#-16]!",
+            "fmov d8, x2",
+            "fmov d9, x2",
+            "ldp d9,d8,[sp],#16",
+            "ret",
+        ],
+        "d8",
+    );
+    assert_clobbers(
+        &[
+            "start:",
+            "stp d14,d15,[sp,#-32]!",
+            "movi v14.16b, #0",
+            "movi v15.16b, #0",
+            "ldp d15,d16,[sp],#32",
+            "ret",
+        ],
+        "d14",
+    );
+}
+
+#[test]
+fn saved_and_restored_or_untouched_v8_to_v15_are_accepted() {
+    assert_eq!(outcome_of(&["start:", "movi v0.16b, #1", "ret"]), Ok(()));
+    assert_eq!(outcome_of(&["start:", "mov v8.d[1], x2", "ret"]), Ok(()));
+    assert_eq!(
+        outcome_of(&[
+            "start:",
+            "stp d8,d9,[sp,#-16]!",
+            "fmov d8, x2",
+            "eor v9.16b, v0.16b, v1.16b",
+            "ldp d8,d9,[sp],#16",
+            "ret",
+        ]),
+        Ok(())
+    );
+    assert_eq!(
+        outcome_of(&[
+            "start:",
+            "str q12,[sp,#-16]!",
+            "movi v12.16b, #0",
+            "ldr q12,[sp],#16",
+            "ret",
+        ]),
+        Ok(())
+    );
+    assert_eq!(
+        outcome_of(&[
+            "start:",
+            "sub sp, sp, #64",
+            "st1 {v8.2d, v9.2d}, [sp]",
+            "movi v8.16b, #0",
+            "movi v9.16b, #0",
+            "ld1 {v8.2d, v9.2d}, [sp]",
+            "add sp, sp, #64",
+            "ret",
+        ]),
+        Ok(())
+    );
+}

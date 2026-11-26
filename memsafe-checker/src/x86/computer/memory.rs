@@ -341,9 +341,22 @@ impl X86_64 {
                 .not();
             self.solver.check_assumptions(&[elsewhere]) == SatResult::Unsat
         };
+        let nonnegative_at = |width: i64| {
+            ranges.iter().any(|range| {
+                range.signed
+                    && range.field.is_none()
+                    && range.width == width
+                    && matches!(range.op.as_str(), ">=" | ">")
+                    && expression_to_ast(range.bound.clone()).is_some_and(|bound| {
+                        self.solver
+                            .check_assumptions(&[bound.lt(ast::Int::from_i64(0))])
+                            == SatResult::Unsat
+                    })
+            })
+        };
         let unsigned: Vec<&ElementRange> = ranges
             .iter()
-            .filter(|range| !range.signed && range.field.is_none())
+            .filter(|range| range.field.is_none() && (!range.signed || nonnegative_at(range.width)))
             .collect();
         let element = unsigned.first()?.width;
         let whole = width == element && at(element, 0);

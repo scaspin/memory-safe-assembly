@@ -252,12 +252,30 @@ fn stack_arguments_sit_above_the_return_address() {
 }
 
 #[test]
-fn aligning_the_stack_pointer_keeps_it_on_the_stack() {
+fn aligning_the_stack_pointer_to_sixteen_drops_what_the_entry_phase_requires() {
     let mut c = X86_64::new();
     run(&mut c, "subq $72,%rsp");
+    run(&mut c, "andq $-16,%rsp");
+    assert_eq!(c.registers[RSP].base, Some(abstract_of(STACK)));
+    assert_eq!(c.registers[RSP].offset, -72);
+    run(&mut c, "subq $8,%rsp");
+    run(&mut c, "andq $-16,%rsp");
+    assert_eq!(c.registers[RSP].offset, -88);
+}
+
+#[test]
+fn aligning_the_stack_pointer_past_sixteen_splits_over_the_entry_phases() {
+    let mut c = X86_64::new();
+    run(&mut c, "subq $72,%rsp");
+    let ExecuteReturnType::SplitWorlds(phases) = run(&mut c, "andq $-64,%rsp") else {
+        panic!("a 64-byte realignment depends on the unknown entry phase");
+    };
+    assert_eq!(phases.len(), 4);
+    c.solver
+        .assert(comparison_to_ast(phases[1].clone()).unwrap());
     run(&mut c, "andq $-64,%rsp");
     assert_eq!(c.registers[RSP].base, Some(abstract_of(STACK)));
-    assert_eq!(c.registers[RSP].offset, -128);
+    assert_eq!(c.registers[RSP].offset, -88);
 }
 
 #[test]

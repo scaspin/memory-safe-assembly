@@ -43,6 +43,21 @@ fn translatable_mask(mask: i64) -> bool {
     low_bits || single || cleared
 }
 
+fn contains_bounded_unknown(e: &AbstractExpression) -> bool {
+    match e {
+        AbstractExpression::Expression(op, left, right) => {
+            op == "atleast"
+                || op == "atmost"
+                || contains_bounded_unknown(left)
+                || contains_bounded_unknown(right)
+        }
+        AbstractExpression::Register(reg) => {
+            reg.base.as_ref().is_some_and(contains_bounded_unknown)
+        }
+        _ => false,
+    }
+}
+
 fn alignment_mask(mask: i64) -> Option<i64> {
     (mask < 0 && (mask.wrapping_neg() as u64).is_power_of_two() && mask != i64::MIN)
         .then(|| mask.wrapping_neg())
@@ -831,13 +846,23 @@ impl X86_64 {
                             && ops[1] == Operand::Register(gpr(RSP, 8))
                             && dst.base == Some(abstract_of(STACK))
                             && src.kind == RegisterKind::Immediate
-                            && alignment_mask(src.offset).is_some()
+                            && let Some(alignment) = alignment_mask(src.offset)
                         {
-                            RegisterValue::new(
-                                dst.kind.clone(),
-                                dst.base.clone(),
-                                dst.offset & src.offset,
-                            )
+                            match self.bytes_dropped_by_realigning(dst.offset, alignment) {
+                                Ok(dropped) => RegisterValue::new(
+                                    dst.kind.clone(),
+                                    dst.base.clone(),
+                                    dst.offset - dropped,
+                                ),
+                                Err(phases) if !phases.is_empty() => {
+                                    return Ok(ExecuteReturnType::SplitWorlds(phases));
+                                }
+                                Err(_) => {
+                                    return Err(format!(
+                                        "realigning the stack to {alignment} bytes is not modelled"
+                                    ));
+                                }
+                            }
                         } else {
                             r
                         }
@@ -1030,11 +1055,23 @@ impl X86_64 {
                     }
                     RegisterKind::RegisterBase => {
                         let mut cases = self.lowest_set_bit_cases(&src, width);
-                        match cases.len() {
-                            1 => cases
+                        let feasible_bits: Option<Vec<i64>> =
+                            cases.iter().map(|(_, bit)| *bit).collect();
+                        match (cases.len(), feasible_bits) {
+                            (1, _) => cases
                                 .pop()
                                 .and_then(|(_, bit)| bit)
                                 .map_or_else(unknown, RegisterValue::new_imm),
+                            (_, Some(bits))
+                                if src.base.as_ref().is_some_and(contains_bounded_unknown) =>
+                            {
+                                let lowest = *bits.iter().min().expect("several cases");
+                                let highest = *bits.iter().max().expect("several cases");
+                                self.unknown_between(
+                                    AbstractExpression::Immediate(lowest),
+                                    AbstractExpression::Immediate(highest),
+                                )
+                            }
                             _ => {
                                 return Ok(ExecuteReturnType::Split(
                                     cases.into_iter().map(|(case, _)| case).collect(),
@@ -1382,6 +1419,47 @@ impl X86_64 {
             _ => Ok(ExecuteReturnType::Split(
                 cases.into_iter().map(|(case, _)| case).collect(),
             )),
+        }
+    }
+
+    fn bytes_dropped_by_realigning(
+        &self,
+        offset: i64,
+        alignment: i64,
+    ) -> Result<i64, Vec<AbstractComparison>> {
+        let phase = (ENTRY_STACK_PHASE + offset).rem_euclid(ENTRY_STACK_ALIGNMENT);
+        if alignment <= ENTRY_STACK_ALIGNMENT {
+            return Ok(phase % alignment);
+        }
+        if alignment / ENTRY_STACK_ALIGNMENT > WIDEST_ENTRY_PHASE_SPLIT {
+            return Err(Vec::new());
+        }
+        let realigned_residue = |dropped: i64| {
+            AbstractComparison::new(
+                "==",
+                generate_expression(
+                    "%",
+                    generate_expression(
+                        "+",
+                        abstract_of(ENTRY_STACK_ADDRESS),
+                        AbstractExpression::Immediate(offset),
+                    ),
+                    AbstractExpression::Immediate(alignment),
+                ),
+                AbstractExpression::Immediate(dropped),
+            )
+        };
+        let feasible: Vec<(i64, AbstractComparison)> = (phase..alignment)
+            .step_by(ENTRY_STACK_ALIGNMENT as usize)
+            .map(|dropped| (dropped, realigned_residue(dropped)))
+            .filter(|(_, case)| {
+                comparison_to_ast(case.clone())
+                    .is_some_and(|c| check(&self.solver, &[c]) != SatResult::Unsat)
+            })
+            .collect();
+        match feasible.as_slice() {
+            [(dropped, _)] => Ok(*dropped),
+            _ => Err(feasible.into_iter().map(|(_, case)| case).collect()),
         }
     }
 
@@ -2133,6 +2211,31 @@ impl X86_64 {
             };
             let dword = self.clamped_to_dword_lanes(*source, dword);
             self.write_gpr(*index, 4, false, dword);
+            return Ok(ExecuteReturnType::Next);
+        }
+        if let (
+            Some(lane_bytes),
+            [
+                Operand::Register(Register::Vector {
+                    width: vector_bytes,
+                    ..
+                }),
+                Operand::Register(Register::Gpr {
+                    index, high: false, ..
+                }),
+            ],
+        ) = (
+            match m.trim_start_matches('v') {
+                "pmovmskb" => Some(1),
+                "movmskps" => Some(4),
+                "movmskpd" => Some(8),
+                _ => None,
+            },
+            ops.as_slice(),
+        ) {
+            let lanes = *vector_bytes / lane_bytes;
+            let mask = self.unknown_within(unknown(), (1i64 << lanes) - 1);
+            self.write_gpr(*index, 8, false, mask);
             return Ok(ExecuteReturnType::Next);
         }
         if instruction.mask.is_none()

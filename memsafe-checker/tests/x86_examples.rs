@@ -491,3 +491,95 @@ fn a_scalar_reload_of_a_spilled_vector_keeps_its_low_lane() {
 fn a_scalar_reload_past_the_low_quadword_of_a_spilled_vector_is_unknown() {
     assert!(index_reloaded_from_a_spilled_vector(8, 2).is_err());
 }
+
+fn first_mismatch(locate: &str, vector: &str, bytes: i64) -> Result<(), String> {
+    init();
+    let load = if vector == "ymm" { "vmovdqu" } else { "movdqu" };
+    let compare = if vector == "ymm" {
+        format!("vpcmpeqb %{vector}0, %{vector}1, %{vector}1")
+    } else {
+        format!("pcmpeqb %{vector}0, %{vector}1")
+    };
+    let mask = if vector == "ymm" {
+        "vpmovmskb"
+    } else {
+        "pmovmskb"
+    };
+    let all_equal = if vector == "ymm" { "$-1" } else { "$0xffff" };
+    let program = [
+        "start:".to_string(),
+        format!("{load} (%rdi), %{vector}1"),
+        format!("{load} (%rsi), %{vector}0"),
+        compare,
+        format!("{mask} %{vector}1, %edx"),
+        format!("subl {all_equal}, %edx"),
+        "jz .Lequal".to_string(),
+        "bsfl %edx, %ecx".to_string(),
+        locate.to_string(),
+        "movzbl (%rcx), %eax".to_string(),
+        ".Lequal:".to_string(),
+        "ret".to_string(),
+    ];
+    let mut engine = ExecutionEngine::new(program.to_vec());
+    for (argument, name) in [(0, "s1"), (1, "s2")] {
+        engine.add_abstract_from(argument, name);
+        engine.add_region(RegionType::READ, name, AbstractExpression::Immediate(bytes));
+    }
+    engine.start("start").map_err(|e| e.to_string())
+}
+
+#[test]
+fn first_mismatch_index_of_a_byte_mask_stays_inside_the_compared_block() {
+    assert_eq!(first_mismatch("leaq (%rdi,%rcx), %rcx", "xmm", 16), Ok(()));
+    assert_eq!(first_mismatch("leaq (%rdi,%rcx), %rcx", "ymm", 32), Ok(()));
+}
+
+#[test]
+fn first_mismatch_index_one_past_the_block_is_rejected() {
+    for (locate, vector, bytes) in [
+        ("leaq 1(%rdi,%rcx), %rcx", "xmm", 16),
+        ("leaq 1(%rdi,%rcx), %rcx", "ymm", 32),
+        ("leaq 15(%rdi,%rcx), %rcx", "xmm", 16),
+    ] {
+        let err = first_mismatch(locate, vector, bytes).expect_err(locate);
+        assert!(err.contains("movzbl"), "{err}");
+    }
+}
+
+fn gather_through_int_indices(ranges: &[(&str, i64)]) -> Result<(), String> {
+    init();
+    let program = [
+        "start:",
+        "movl (%rsi), %ecx",
+        "pinsrw $0x1, (%rdi,%rcx,2), %xmm0",
+        "retq",
+    ];
+    let mut engine = ExecutionEngine::new(lines(&program));
+    engine.add_abstract_from(0, "block");
+    engine.add_region(
+        RegionType::READ,
+        "block",
+        AbstractExpression::Immediate(128),
+    );
+    engine.add_abstract_from(1, "order");
+    engine.add_region(
+        RegionType::READ,
+        "order",
+        AbstractExpression::Immediate(320),
+    );
+    for (op, bound) in ranges {
+        engine.add_element_range("order", 4, true, op, AbstractExpression::Immediate(*bound));
+    }
+    engine.start("start").map_err(|e| e.to_string())
+}
+
+#[test]
+fn signed_int_indices_with_a_nonnegative_floor_bound_a_gather() {
+    assert_eq!(gather_through_int_indices(&[(">=", 0), ("<=", 63)]), Ok(()));
+}
+
+#[test]
+fn signed_int_indices_without_a_nonnegative_floor_leave_a_gather_unbounded() {
+    assert!(gather_through_int_indices(&[("<=", 63)]).is_err());
+    assert!(gather_through_int_indices(&[(">=", -1), ("<=", 63)]).is_err());
+}

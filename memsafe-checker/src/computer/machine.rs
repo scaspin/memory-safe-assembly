@@ -443,6 +443,31 @@ impl Machine for ARMCORTEXA {
         ARMCORTEXA::set_state(self, state)
     }
 
+    fn tag_callee_saved_vectors(&mut self) {
+        for index in CALLEE_SAVED_VECTORS {
+            let register = &mut self.simd_registers[index];
+            register.kind = RegisterKind::RegisterBase;
+            register.lane_range = None;
+            for byte in 0..16 {
+                register.base[byte] = (byte < 8).then(|| callee_saved_vector_byte(index, byte));
+                register.offset[byte] = 0;
+            }
+        }
+    }
+
+    fn clobbered_callee_saved_vector(&self) -> Option<String> {
+        CALLEE_SAVED_VECTORS
+            .into_iter()
+            .find(|&index| {
+                let register = &self.simd_registers[index];
+                (0..8).any(|byte| {
+                    register.offset[byte] != 0
+                        || register.base[byte] != Some(callee_saved_vector_byte(index, byte))
+                })
+            })
+            .map(|index| format!("d{index}"))
+    }
+
     fn register_at(&self, index: usize) -> RegisterValue {
         self.registers[index].clone()
     }
@@ -637,4 +662,10 @@ impl Machine for ARMCORTEXA {
     fn settle_path_checks(&self) -> Result<(), String> {
         ARMCORTEXA::settle_path_checks(self).map_err(|err| err.to_string())
     }
+}
+
+const CALLEE_SAVED_VECTORS: std::ops::Range<usize> = 8..16;
+
+fn callee_saved_vector_byte(index: usize, byte: usize) -> AbstractExpression {
+    AbstractExpression::Abstract(format!("d{index}_byte{byte}_at_entry"))
 }

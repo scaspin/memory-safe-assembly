@@ -1,0 +1,2 @@
+#define ISA_SHOULD_BUILD(level) 1
+#define MINIMUM_X86_ISA_LEVEL 1

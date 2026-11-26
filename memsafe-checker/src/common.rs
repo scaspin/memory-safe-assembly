@@ -3036,6 +3036,7 @@ pub fn confined_load_width(e: &AbstractExpression) -> Option<i64> {
 pub enum ExecuteReturnType<O = instruction_parser::Operand> {
     Next,
     Split(Vec<AbstractComparison>),
+    SplitWorlds(Vec<AbstractComparison>),
     JumpIndirect(RegisterValue),
     JumpLabel(String),
     JumpAddress(u128),

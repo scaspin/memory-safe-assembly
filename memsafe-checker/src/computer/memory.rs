@@ -131,12 +131,79 @@ impl ARMCORTEXA {
         Ok(())
     }
 
+    fn spilled_cells(&self, region: &str, offset: i64, width: i64) -> Option<SpilledCells> {
+        let region = self.memory.get(region)?;
+        Some(
+            region
+                .overlapping(offset, width)
+                .into_iter()
+                .map(|cell| (cell, region.get(cell), region.width_at(cell)))
+                .collect(),
+        )
+    }
+
+    fn note_vector_spill(
+        &mut self,
+        region: &str,
+        offset: i64,
+        width: i64,
+        spilled: Option<SimdRegister>,
+    ) {
+        if let (Some(simd), Some(cells)) = (spilled, self.spilled_cells(region, offset, width)) {
+            self.vector_spills
+                .insert((region.to_string(), offset), (width, cells, simd));
+        }
+    }
+
+    fn unchanged_vector_spill(
+        &self,
+        region: &str,
+        offset: i64,
+        width: i64,
+    ) -> Option<SimdRegister> {
+        let (spilled_width, cells, simd) = self.vector_spills.get(&(region.to_string(), offset))?;
+        (*spilled_width == width
+            && self.spilled_cells(region, offset, width).as_ref() == Some(cells))
+        .then(|| simd.clone())
+    }
+
+    fn vector_spill_source(&self, register: &Operand) -> Option<SimdRegister> {
+        match register {
+            Operand::VectorRegister(_, index)
+            | Operand::Vector(_, index, _)
+            | Operand::VectorAccess(_, index, _, _) => Some(self.simd_registers[*index].clone()),
+            _ => None,
+        }
+    }
+
+    fn restore_vector_spill(&mut self, register: &Operand, spilled: SimdRegister, width: i64) {
+        let (Operand::VectorRegister(_, index) | Operand::Vector(_, index, _)) = register else {
+            return;
+        };
+        let mut restored = spilled;
+        for byte in (width as usize)..16 {
+            restored.base[byte] = None;
+            restored.offset[byte] = 0;
+        }
+        if width < 16 {
+            restored.lane_range = None;
+        }
+        self.simd_registers[*index] = restored;
+    }
+
     fn forget_spills_overlapping(&mut self, region: &str, offset: i64, width: i64) {
+        let disjoint = |spilled_region: &String, spilled_at: i64, spilled_width: i64| {
+            spilled_region != region
+                || spilled_at >= offset + width
+                || offset >= spilled_at + spilled_width
+        };
         self.register_spills
             .retain(|(spilled_region, spilled_at), (spilled_width, _)| {
-                spilled_region != region
-                    || *spilled_at >= offset + width
-                    || offset >= *spilled_at + *spilled_width
+                disjoint(spilled_region, *spilled_at, *spilled_width)
+            });
+        self.vector_spills
+            .retain(|(spilled_region, spilled_at), (spilled_width, _, _)| {
+                disjoint(spilled_region, *spilled_at, *spilled_width)
             });
     }
 
@@ -274,9 +341,13 @@ impl ARMCORTEXA {
                         )
                     }
                 };
+                let spilled_vector = self.unchanged_vector_spill(&region_name, offset, width);
                 match value.map(|v| self.distinct_row(v)) {
                     Some(v) => {
                         self.set_register(&t, v.kind.clone(), v.base.clone(), v.offset);
+                        if let Some(simd) = spilled_vector {
+                            self.restore_vector_spill(&t, simd, width);
+                        }
                         if !restores_a_spill {
                             self.mark_loaded(&t);
                         }
@@ -856,7 +927,11 @@ impl ARMCORTEXA {
                     .unwrap_or_else(|| panic!("Need memory region to load from {:?}", region_name));
                 match region.get(offset) {
                     Some(v) => {
+                        let spilled = self.unchanged_vector_spill(&region_name, offset, width);
                         self.set_register(&t, v.kind.clone(), v.base, v.offset);
+                        if let Some(simd) = spilled {
+                            self.restore_vector_spill(&t, simd, width);
+                        }
                         self.rw_queue.push(MemoryAccess {
                             kind: RegionType::READ,
                             base: AbstractExpression::Abstract(base.clone()),
@@ -922,13 +997,24 @@ impl ARMCORTEXA {
                         &register,
                         Operand::Register(RePrefix::X | RePrefix::W, n) if !self.loaded[*n]
                     );
+                let spilled_vector = matches!(width, 8 | 16)
+                    .then(|| self.vector_spill_source(&register))
+                    .flatten();
                 let register = self.get_register(&register);
                 self.forget_spills_overlapping(&region, offset, width);
                 if spills_a_computed_register {
                     self.register_spills
                         .insert((region.clone(), offset), (width, register.clone()));
                 }
-                self.store_cell(&MemoryCell { region, offset }, register, width);
+                self.store_cell(
+                    &MemoryCell {
+                        region: region.clone(),
+                        offset,
+                    },
+                    register,
+                    width,
+                );
+                self.note_vector_spill(&region, offset, width, spilled_vector);
 
                 log::info!(
                     "Store to address {:?} + {}",
@@ -995,9 +1081,20 @@ impl ARMCORTEXA {
             if let Some(AbstractExpression::Abstract(base)) = region.clone() {
                 let (region, offset) = self.get_memory_pointer(base.clone(), address.offset);
 
+                let spilled_vector = matches!(width, 8 | 16)
+                    .then(|| self.vector_spill_source(&register))
+                    .flatten();
                 let register = self.get_register(&register);
                 self.forget_spills_overlapping(&region, offset, width);
-                self.store_cell(&MemoryCell { region, offset }, register, width);
+                self.store_cell(
+                    &MemoryCell {
+                        region: region.clone(),
+                        offset,
+                    },
+                    register,
+                    width,
+                );
+                self.note_vector_spill(&region, offset, width, spilled_vector);
 
                 log::info!(
                     "Store to address {:?} + {}",

@@ -21,3 +21,6 @@
 # define RSI_LP rsi
 #endif
 #define weak_alias(name, alias)
+#define ZERO_UPPER_VEC_REGISTERS_RETURN vzeroupper @@ ret
+#define VZEROUPPER_RETURN vzeroupper @@ ret
+#define COND_VZEROUPPER vzeroupper

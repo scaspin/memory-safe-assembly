@@ -189,6 +189,10 @@ pub trait Machine: Clone {
     fn set_solver(&mut self, solver: Solver);
     fn get_state(&self) -> MachineState;
     fn set_state(&mut self, state: MachineState);
+    fn tag_callee_saved_vectors(&mut self) {}
+    fn clobbered_callee_saved_vector(&self) -> Option<String> {
+        None
+    }
     fn register_at(&self, index: usize) -> RegisterValue;
     fn set_register_at(&mut self, index: usize, value: RegisterValue);
     fn get_register(&mut self, register: &Self::Operand) -> RegisterValue;

@@ -262,3 +262,67 @@ fn below_a_realigned_stack_pointer_is_not_in_the_frame() {
         6
     ));
 }
+
+fn x86_frame(lines: &[&str]) -> Result<(), String> {
+    let program = lines.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    let mut engine = bums::x86::engine::ExecutionEngine::new(program);
+    engine.start("start").map_err(|e| e.to_string())
+}
+
+#[test]
+fn x86_realigning_at_entry_drops_the_eight_bytes_the_call_left() {
+    for alignment in ["$-16", "$-32", "$-64"] {
+        let realign = format!("andq {alignment}, %rsp");
+        assert!(
+            x86_frame(&["start:", &realign, "retq"]).is_err(),
+            "{alignment}"
+        );
+    }
+}
+
+#[test]
+fn x86_a_frame_realigned_below_rbp_is_restored() {
+    for (alignment, store) in [
+        ("$-16", "movdqa %xmm0, (%rsp)"),
+        ("$-32", "vmovdqa %ymm0, (%rsp)"),
+        ("$-64", "vmovdqa64 %zmm0, (%rsp)"),
+    ] {
+        let realign = format!("andq {alignment}, %rsp");
+        assert_eq!(
+            x86_frame(&[
+                "start:",
+                "pushq %rbp",
+                "movq %rsp, %rbp",
+                "pushq %r12",
+                &realign,
+                "subq $64, %rsp",
+                store,
+                "leaq -8(%rbp), %rsp",
+                "popq %r12",
+                "popq %rbp",
+                "retq",
+            ]),
+            Ok(()),
+            "{alignment}"
+        );
+    }
+}
+
+#[test]
+fn x86_a_slot_addressed_from_the_realigned_stack_can_hit_a_saved_register() {
+    assert!(
+        x86_frame(&[
+            "start:",
+            "pushq %rbp",
+            "movq %rsp, %rbp",
+            "pushq %r12",
+            "andq $-16, %rsp",
+            "movq $0, 8(%rsp)",
+            "leaq -8(%rbp), %rsp",
+            "popq %r12",
+            "popq %rbp",
+            "retq",
+        ])
+        .is_err_and(|e| e.contains("r12"))
+    );
+}

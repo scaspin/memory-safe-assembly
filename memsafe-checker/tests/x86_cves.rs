@@ -287,3 +287,106 @@ fn cve_2026_28386_cfb128_with_the_fix_is_safe() {
         }
     }
 }
+
+fn compare(
+    file: &str,
+    size: AbstractExpression,
+    bounds: &[AbstractComparison],
+) -> Result<(), String> {
+    init();
+    let mut engine = ExecutionEngine::new(source("cve-2019-7309", file));
+    engine.add_abstract_from(0, "s1");
+    engine.add_region(RegionType::READ, "s1", abstract_of("n"));
+    engine.add_abstract_from(1, "s2");
+    engine.add_region(RegionType::READ, "s2", abstract_of("n"));
+    engine.add_abstract_expression_from(2, size);
+    for bound in bounds {
+        engine.add_invariant(bound.clone());
+    }
+    engine.start("memcmp").map_err(|e| e.to_string())
+}
+
+#[test]
+#[ignore = "the sub-32-byte tail is re-entered from every loop exit; over 25 minutes"]
+fn cve_2019_7309_lp64_memcmp_is_safe() {
+    assert_eq!(
+        compare(
+            "memcmp.lp64.vulnerable.S",
+            abstract_of("n"),
+            &[at_least("n", 0), at_most("n", i64::MAX >> 1)]
+        ),
+        Ok(())
+    );
+}
+
+#[test]
+fn cve_2019_7309_x32_memcmp_reads_past_its_buffers() {
+    let err = compare("memcmp.x32.vulnerable.S", x32_size(), &x32_bounds())
+        .expect_err("the upper half of rdx is garbage on x32");
+    assert!(err.contains("not provably within region"), "{err}");
+}
+
+#[test]
+#[ignore = "the sub-32-byte tail is re-entered from every loop exit; over 25 minutes"]
+fn cve_2019_7309_x32_memcmp_with_the_fix_is_safe() {
+    assert_eq!(
+        compare("memcmp.x32.fixed.S", x32_size(), &x32_bounds()),
+        Ok(())
+    );
+}
+
+fn xts(file: &str, entry: &str) -> Result<(), String> {
+    init();
+    let mut engine = ExecutionEngine::new(source("openssl-27216", file));
+    engine.add_abstract_from(0, "in");
+    engine.add_region(RegionType::READ, "in", abstract_of("len"));
+    engine.add_abstract_from(1, "out");
+    engine.add_region(RegionType::WRITE, "out", abstract_of("len"));
+    engine.add_abstract_from(2, "len");
+    for (register, key) in [(3, "key1"), (4, "key2")] {
+        engine.add_abstract_from(register, key);
+        engine.add_region(RegionType::READ, key, AbstractExpression::Immediate(244));
+    }
+    engine.add_abstract_from(5, "iv");
+    engine.add_region(RegionType::READ, "iv", AbstractExpression::Immediate(16));
+    engine.add_invariant(at_least("len", 16));
+    engine.start(entry).map_err(|e| e.to_string())
+}
+
+const XTS_DECRYPT: [&str; 2] = [
+    "aesni_xts_128_decrypt_avx512",
+    "aesni_xts_256_decrypt_avx512",
+];
+
+#[test]
+fn openssl_27216_xts_avx512_decrypt_reads_past_its_input() {
+    for entry in XTS_DECRYPT {
+        let err = xts("aesni-xts-avx512.vulnerable.s", entry)
+            .expect_err("a 64-byte load at in + 240 with only 256 bytes left");
+        assert!(
+            err.contains("read of 64 bytes at in + 240"),
+            "{entry}: {err}"
+        );
+    }
+}
+
+#[test]
+fn openssl_27216_xts_avx512_decrypt_with_the_fix_is_safe() {
+    for entry in XTS_DECRYPT {
+        assert_eq!(xts("aesni-xts-avx512.fixed.s", entry), Ok(()), "{entry}");
+    }
+}
+
+#[test]
+fn openssl_27216_xts_avx512_encrypt_was_never_affected() {
+    for entry in [
+        "aesni_xts_128_encrypt_avx512",
+        "aesni_xts_256_encrypt_avx512",
+    ] {
+        assert_eq!(
+            xts("aesni-xts-avx512.vulnerable.s", entry),
+            Ok(()),
+            "{entry}"
+        );
+    }
+}

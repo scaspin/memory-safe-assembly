@@ -57,6 +57,7 @@ SUITES = [
     _suite("openblas-x86", "openblas-playground", "OpenBLAS", "x86-64", "Math", "numeric", cost=0.2),
     _suite("compression", "compression-playground", "ISA-L", "aarch64", "Math", "compression", split=BY_FILE_COMPRESSION, cost=0.65),
     _suite("compression-x86", "compression-playground", "ISA-L", "x86-64", "Math", "compression", split=BY_FILE_COMPRESSION, cost=2.1),
+    _suite("libjpeg-x86", "libjpeg-turbo-playground", "libjpeg-turbo", "x86-64", "Video", "media", cost=0.3),
     _suite("ffmpeg", "ffmpeg-playground", "FFmpeg", "aarch64", "Video", "media", "--all-features", cost=12.0),
     _suite("rav1d", "rav1d-playground", "rav1d/dav1d", "aarch64", "Video", "media", cost=8.3),
 ]
@@ -64,7 +65,7 @@ BY_NAME = {suite.name: suite for suite in SUITES}
 ALIASES = {"crypto": "awslc", "crypto-x86": "awslc-x86"}
 LIBRARY_ORDER = ["AWS-LC", "OpenSSL", "BoringSSL (SecSep set)", "corecrypto", "graviola", "s2n-bignum",
                  "BLAKE3", "secp256k1", "candle", "OpenBLAS", "ISA-L", "zlib-ng", "zstd",
-                 "FFmpeg", "rav1d/dav1d"]
+                 "libjpeg-turbo", "FFmpeg", "rav1d/dav1d"]
 
 
 def canonical(name):
