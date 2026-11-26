@@ -66,8 +66,8 @@ fn ED25519_sign(out_sig: &mut [u8; 64], message: &[u8], private_key: &[u8; 64]) 
 #[bums_macros::check_mem_safe("md5.S", state.as_mut_ptr(), data.as_ptr(), num, [data.len() == num * 64])]
 fn md5_block_asm_data_order(state: &mut [u32; 4], data: &[u8], num: usize);
 
-#[bums_macros::check_mem_safe("md5m1.S", state.as_mut_ptr(), data.as_ptr(), num, [data.len() == num * 64])]
+#[bums_macros::check_mem_safe("md5m1.S", rejects, state.as_mut_ptr(), data.as_ptr(), num, [data.len() == num * 64])]
 fn md5_mutant_extra_block(state: &mut [u32; 4], data: &[u8], num: usize);
 
-#[bums_macros::check_mem_safe("md5m2.S", state.as_mut_ptr(), data.as_ptr(), num, [data.len() == num * 64])]
+#[bums_macros::check_mem_safe("md5m2.S", rejects, state.as_mut_ptr(), data.as_ptr(), num, [data.len() == num * 64])]
 fn md5_mutant_no_zero_check(state: &mut [u32; 4], data: &[u8], num: usize);

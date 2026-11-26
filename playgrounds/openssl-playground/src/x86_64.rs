@@ -319,10 +319,10 @@ fn bn_power5(rp: &mut [u64], ap: &[u64], table: &[u64], np: &[u64], n0: &[u64; 1
 #[bums_macros::check_mem_safe("x86_64-mont5.S", ap.as_ptr(), off, [off >= 0, off + 16 <= ap.len() * 64])]
 fn bn_get_bits5(ap: &[u64], off: i32) -> i32;
 
-#[bums_macros::check_mem_safe("x86_64-mont5.S", inp.as_ptr(), inp.len(), table.as_mut_ptr(), power, [table.len() == inp.len() * 32, inp.len() >= 1, power < 32])]
+#[bums_macros::check_mem_safe("x86_64-mont5.S", inp.as_ptr(), inp.len(), table.as_mut_ptr(), power, [table.len() == inp.len() * 32, inp.len() >= 1, inp.len() <= 2147483647, power < 32])]
 fn bn_scatter5(inp: &[u64], table: &mut [u64], power: usize);
 
-#[bums_macros::check_mem_safe("x86_64-mont5.S", out.as_mut_ptr(), out.len(), table.as_ptr(), power, [table.len() == out.len() * 32, out.len() >= 1, power < 32])]
+#[bums_macros::check_mem_safe("x86_64-mont5.S", out.as_mut_ptr(), out.len(), table.as_ptr(), power, [table.len() == out.len() * 32, out.len() >= 1, out.len() <= 2147483647, power < 32])]
 fn bn_gather5(out: &mut [u64], table: &[u64], power: usize);
 
 #[bums_macros::check_mem_safe("rsaz-x86_64.S", ret.as_mut_ptr(), a.as_ptr(), n.as_ptr(), k, cnt, [cnt >= 1])]
@@ -445,23 +445,23 @@ fn SHA3_shake128_x4_avx512vl(out0: &mut [u8], out1: &mut [u8], out2: &mut [u8], 
 #[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", out0.as_mut_ptr(), out1.as_mut_ptr(), out2.as_mut_ptr(), out3.as_mut_ptr(), out0.len(), in0.as_ptr(), in1.as_ptr(), in2.as_ptr(), in3.as_ptr(), in0.len(), [out1.len() == out0.len(), out2.len() == out0.len(), out3.len() == out0.len(), in1.len() == in0.len(), in2.len() == in0.len(), in3.len() == in0.len()])]
 fn SHA3_shake256_x4_avx512vl(out0: &mut [u8], out1: &mut [u8], out2: &mut [u8], out3: &mut [u8], in0: &[u8], in1: &[u8], in2: &[u8], in3: &[u8]);
 
-#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state.as_mut_ptr(), in0.as_ptr(), in1.as_ptr(), in2.as_ptr(), in3.as_ptr(), in0.len(), [in1.len() == in0.len(), in2.len() == in0.len(), in3.len() == in0.len()])]
-fn SHA3_shake128_x4_inc_absorb_avx512vl(state: &mut [u64; 101], in0: &[u8], in1: &[u8], in2: &[u8], in3: &[u8]);
+#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state as *mut _, in0.as_ptr(), in1.as_ptr(), in2.as_ptr(), in3.as_ptr(), in0.len(), [in1.len() == in0.len(), in2.len() == in0.len(), in3.len() == in0.len(), state.1 < 168])]
+fn SHA3_shake128_x4_inc_absorb_avx512vl(state: &mut ([u64; 100], u64), in0: &[u8], in1: &[u8], in2: &[u8], in3: &[u8]);
 
-#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state.as_mut_ptr(), in0.as_ptr(), in1.as_ptr(), in2.as_ptr(), in3.as_ptr(), in0.len(), [in1.len() == in0.len(), in2.len() == in0.len(), in3.len() == in0.len()])]
-fn SHA3_shake256_x4_inc_absorb_avx512vl(state: &mut [u64; 101], in0: &[u8], in1: &[u8], in2: &[u8], in3: &[u8]);
+#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state as *mut _, in0.as_ptr(), in1.as_ptr(), in2.as_ptr(), in3.as_ptr(), in0.len(), [in1.len() == in0.len(), in2.len() == in0.len(), in3.len() == in0.len(), state.1 < 136])]
+fn SHA3_shake256_x4_inc_absorb_avx512vl(state: &mut ([u64; 100], u64), in0: &[u8], in1: &[u8], in2: &[u8], in3: &[u8]);
 
-#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state.as_mut_ptr())]
-fn SHA3_shake128_x4_inc_finalize_avx512vl(state: &mut [u64; 101]);
+#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state as *mut _, [state.1 < 168])]
+fn SHA3_shake128_x4_inc_finalize_avx512vl(state: &mut ([u64; 100], u64));
 
-#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state.as_mut_ptr())]
-fn SHA3_shake256_x4_inc_finalize_avx512vl(state: &mut [u64; 101]);
+#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", state as *mut _, [state.1 < 136])]
+fn SHA3_shake256_x4_inc_finalize_avx512vl(state: &mut ([u64; 100], u64));
 
-#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", out0.as_mut_ptr(), out1.as_mut_ptr(), out2.as_mut_ptr(), out3.as_mut_ptr(), out0.len(), state.as_mut_ptr(), [out1.len() == out0.len(), out2.len() == out0.len(), out3.len() == out0.len()])]
-fn SHA3_shake128_x4_inc_squeeze_avx512vl(out0: &mut [u8], out1: &mut [u8], out2: &mut [u8], out3: &mut [u8], state: &mut [u64; 101]);
+#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", out0.as_mut_ptr(), out1.as_mut_ptr(), out2.as_mut_ptr(), out3.as_mut_ptr(), out0.len(), state as *mut _, [out1.len() == out0.len(), out2.len() == out0.len(), out3.len() == out0.len(), state.1 <= 168])]
+fn SHA3_shake128_x4_inc_squeeze_avx512vl(out0: &mut [u8], out1: &mut [u8], out2: &mut [u8], out3: &mut [u8], state: &mut ([u64; 100], u64));
 
-#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", out0.as_mut_ptr(), out1.as_mut_ptr(), out2.as_mut_ptr(), out3.as_mut_ptr(), out0.len(), state.as_mut_ptr(), [out1.len() == out0.len(), out2.len() == out0.len(), out3.len() == out0.len()])]
-fn SHA3_shake256_x4_inc_squeeze_avx512vl(out0: &mut [u8], out1: &mut [u8], out2: &mut [u8], out3: &mut [u8], state: &mut [u64; 101]);
+#[bums_macros::check_mem_safe("keccak1600x4-avx512vl.S", out0.as_mut_ptr(), out1.as_mut_ptr(), out2.as_mut_ptr(), out3.as_mut_ptr(), out0.len(), state as *mut _, [out1.len() == out0.len(), out2.len() == out0.len(), out3.len() == out0.len(), state.1 <= 136])]
+fn SHA3_shake256_x4_inc_squeeze_avx512vl(out0: &mut [u8], out1: &mut [u8], out2: &mut [u8], out3: &mut [u8], state: &mut ([u64; 100], u64));
 
 #[bums_macros::check_mem_safe("md5-x86_64.S", ctx.as_mut_ptr(), input.as_ptr(), input.len() / 64, [input.len() >= 64, input.len() % 64 == 0])]
 fn ossl_md5_block_asm_data_order(ctx: &mut [u32; 4], input: &[u8]);

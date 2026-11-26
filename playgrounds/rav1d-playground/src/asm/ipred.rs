@@ -487,7 +487,7 @@ fn ipred_smooth_v_16bpc_neon(
 );
 
 #[bums::check_mem_safe("ipred16.S", dst.as_mut_ptr(), stride, topleft.as_ptr().add(128), width, height, angle, max_width, max_height, bitdepth_max,
-    [dst.len() == (stride / 2) * height, topleft.len() == 257, width >= 4, height >= 4, width <= 64, height <= 64, 64 % height == 0, (stride / 2) >= width, stride % 2 == 0])]
+    [dst.len() == (stride / 2) * height, topleft.len() == 257, width >= 4, height >= 4, width <= 64, height <= 64, 64 % height == 0, 64 % width == 0, (stride / 2) >= width, stride % 2 == 0])]
 fn ipred_smooth_h_16bpc_neon(
     dst: &mut [u16],
     stride: usize,

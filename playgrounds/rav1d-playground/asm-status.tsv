@@ -1,94 +1,94 @@
 module	function	status	seconds	detail
 cdef	cdef_padding4_8bpc_neon	verified	1	
-cdef	cdef_filter4_8bpc_neon	verified	3	
+cdef	cdef_filter4_8bpc_neon	verified	2	
 cdef	cdef_padding8_8bpc_neon	verified	1	
-cdef	cdef_filter8_8bpc_neon	verified	4	
+cdef	cdef_filter8_8bpc_neon	verified	3	
 cdef	cdef_find_dir_8bpc_neon	verified	0	
 cdef	cdef_padding4_edged_8bpc_neon	verified	0	
 cdef	cdef_padding8_edged_8bpc_neon	verified	0	
 cdef	cdef_padding4_16bpc_neon	verified	1	
-cdef	cdef_filter4_16bpc_neon	verified	2	
+cdef	cdef_filter4_16bpc_neon	verified	1	
 cdef	cdef_padding8_16bpc_neon	verified	1	
-cdef	cdef_filter8_16bpc_neon	verified	3	
+cdef	cdef_filter8_16bpc_neon	verified	2	
 cdef	cdef_find_dir_16bpc_neon	verified	0	
-filmgrain	generate_grain_y_8bpc_neon	verified	772	
-filmgrain	generate_grain_uv_420_8bpc_neon	verified	61	
-filmgrain	generate_grain_uv_422_8bpc_neon	verified	246	
-filmgrain	generate_grain_uv_444_8bpc_neon	verified	776	
+filmgrain	generate_grain_y_8bpc_neon	verified	521	
+filmgrain	generate_grain_uv_420_8bpc_neon	verified	39	
+filmgrain	generate_grain_uv_422_8bpc_neon	verified	141	
+filmgrain	generate_grain_uv_444_8bpc_neon	verified	530	
 filmgrain	fgy_32x32_8bpc_neon	verified	1	
 filmgrain	fguv_32x32_420_8bpc_neon	verified	1	
 filmgrain	fguv_32x32_422_8bpc_neon	verified	2	
 filmgrain	fguv_32x32_444_8bpc_neon	verified	3	
-filmgrain	generate_grain_y_16bpc_neon	verified	931	
-filmgrain	generate_grain_uv_420_16bpc_neon	verified	75	
-filmgrain	generate_grain_uv_422_16bpc_neon	verified	290	
-filmgrain	generate_grain_uv_444_16bpc_neon	verified	957	
+filmgrain	generate_grain_y_16bpc_neon	verified	681	
+filmgrain	generate_grain_uv_420_16bpc_neon	verified	51	
+filmgrain	generate_grain_uv_422_16bpc_neon	verified	184	
+filmgrain	generate_grain_uv_444_16bpc_neon	verified	668	
 filmgrain	fgy_32x32_16bpc_neon	verified	1	
-filmgrain	fguv_32x32_420_16bpc_neon	verified	4	
+filmgrain	fguv_32x32_420_16bpc_neon	verified	3	
 filmgrain	fguv_32x32_422_16bpc_neon	verified	5	
-filmgrain	fguv_32x32_444_16bpc_neon	verified	9	
-ipred	ipred_dc_128_8bpc_neon	verified	3	
-ipred	ipred_dc_8bpc_neon	verified	4	
-ipred	ipred_dc_top_8bpc_neon	verified	3	
-ipred	ipred_dc_left_8bpc_neon	verified	4	
-ipred	ipred_v_8bpc_neon	verified	3	
-ipred	ipred_h_8bpc_neon	verified	2	
-ipred	ipred_paeth_8bpc_neon	verified	3	
-ipred	ipred_smooth_8bpc_neon	verified	4	
-ipred	ipred_smooth_v_8bpc_neon	verified	4	
-ipred	ipred_smooth_h_8bpc_neon	verified	3	
+filmgrain	fguv_32x32_444_16bpc_neon	verified	6	
+ipred	ipred_dc_128_8bpc_neon	verified	1	
+ipred	ipred_dc_8bpc_neon	verified	2	
+ipred	ipred_dc_top_8bpc_neon	verified	1	
+ipred	ipred_dc_left_8bpc_neon	verified	2	
+ipred	ipred_v_8bpc_neon	verified	1	
+ipred	ipred_h_8bpc_neon	verified	1	
+ipred	ipred_paeth_8bpc_neon	verified	1	
+ipred	ipred_smooth_8bpc_neon	verified	1	
+ipred	ipred_smooth_v_8bpc_neon	verified	1	
+ipred	ipred_smooth_h_8bpc_neon	verified	1	
 ipred	ipred_filter_8bpc_neon	verified	1	
 ipred	ipred_cfl_128_8bpc_neon	verified	1	
-ipred	ipred_cfl_8bpc_neon	verified	4	
+ipred	ipred_cfl_8bpc_neon	verified	2	
 ipred	ipred_cfl_top_8bpc_neon	verified	1	
-ipred	ipred_cfl_left_8bpc_neon	verified	5	
-ipred	ipred_cfl_ac_420_8bpc_neon	verified	11	
-ipred	ipred_cfl_ac_422_8bpc_neon	verified	19	
-ipred	ipred_cfl_ac_444_8bpc_neon	verified	16	
-ipred	pal_pred_8bpc_neon	verified	5	
-ipred	ipred_z1_fill1_8bpc_neon	TIMEOUT	300	killed after 300s
-ipred	ipred_z1_fill2_8bpc_neon	verified	2	
+ipred	ipred_cfl_left_8bpc_neon	verified	2	
+ipred	ipred_cfl_ac_420_8bpc_neon	verified	3	
+ipred	ipred_cfl_ac_422_8bpc_neon	verified	6	
+ipred	ipred_cfl_ac_444_8bpc_neon	verified	5	
+ipred	pal_pred_8bpc_neon	verified	1	
+ipred	ipred_z1_fill1_8bpc_neon	verified	41	
+ipred	ipred_z1_fill2_8bpc_neon	verified	4	
 ipred	ipred_z3_fill1_8bpc_neon	TIMEOUT	300	killed after 300s
 ipred	ipred_z3_fill2_8bpc_neon	verified	0	
 ipred	ipred_z2_fill1_8bpc_neon	TIMEOUT	300	killed after 300s
-ipred	ipred_z2_fill2_8bpc_neon	verified	47	
-ipred	ipred_z2_fill3_8bpc_neon	verified	17	
-ipred	ipred_z1_upsample_edge_8bpc_neon	verified	0	
-ipred	ipred_z2_upsample_edge_8bpc_neon	verified	0	
+ipred	ipred_z2_fill2_8bpc_neon	verified	3	
+ipred	ipred_z2_fill3_8bpc_neon	verified	7	
+main	ipred_z1_upsample_edge_8bpc_neon	verified	0	
+main	ipred_z2_upsample_edge_8bpc_neon	verified	0	
 ipred	ipred_z1_filter_edge_8bpc_neon	verified	2	
-ipred	ipred_reverse_8bpc_neon	verified	2	
-ipred	ipred_pixel_set_8bpc_neon	verified	2	
-ipred	ipred_dc_128_16bpc_neon	verified	2	
-ipred	ipred_dc_16bpc_neon	verified	5	
+main	ipred_reverse_8bpc_neon	verified	0	
+ipred	ipred_pixel_set_8bpc_neon	verified	1	
+ipred	ipred_dc_128_16bpc_neon	verified	1	
+ipred	ipred_dc_16bpc_neon	verified	3	
 ipred	ipred_dc_top_16bpc_neon	verified	2	
-ipred	ipred_dc_left_16bpc_neon	verified	5	
-ipred	ipred_v_16bpc_neon	verified	2	
-ipred	ipred_h_16bpc_neon	verified	2	
-ipred	ipred_paeth_16bpc_neon	verified	26	
-ipred	ipred_smooth_16bpc_neon	verified	4	
-ipred	ipred_smooth_v_16bpc_neon	verified	4	
-ipred	ipred_smooth_h_16bpc_neon	verified	18	
+ipred	ipred_dc_left_16bpc_neon	verified	3	
+ipred	ipred_v_16bpc_neon	verified	1	
+ipred	ipred_h_16bpc_neon	verified	1	
+ipred	ipred_paeth_16bpc_neon	verified	3	
+ipred	ipred_smooth_16bpc_neon	verified	1	
+ipred	ipred_smooth_v_16bpc_neon	verified	2	
+ipred	ipred_smooth_h_16bpc_neon	verified	2	
 ipred	ipred_filter_16bpc_neon	verified	2	
 ipred	ipred_cfl_128_16bpc_neon	verified	1	
-ipred	ipred_cfl_16bpc_neon	verified	5	
+ipred	ipred_cfl_16bpc_neon	verified	2	
 ipred	ipred_cfl_top_16bpc_neon	verified	1	
-ipred	ipred_cfl_left_16bpc_neon	verified	5	
-ipred	ipred_cfl_ac_420_16bpc_neon	verified	13	
-ipred	ipred_cfl_ac_422_16bpc_neon	verified	16	
-ipred	ipred_cfl_ac_444_16bpc_neon	verified	56	
-ipred	pal_pred_16bpc_neon	verified	4	
-ipred	ipred_z1_fill1_16bpc_neon	TIMEOUT	300	killed after 300s
-ipred	ipred_z1_fill2_16bpc_neon	verified	1	
-ipred	ipred_z3_fill1_16bpc_neon	TIMEOUT	300	killed after 300s
+ipred	ipred_cfl_left_16bpc_neon	verified	2	
+ipred	ipred_cfl_ac_420_16bpc_neon	verified	4	
+ipred	ipred_cfl_ac_422_16bpc_neon	verified	6	
+ipred	ipred_cfl_ac_444_16bpc_neon	verified	7	
+ipred	pal_pred_16bpc_neon	verified	2	
+ipred	ipred_z1_fill1_16bpc_neon	verified	98	
+ipred	ipred_z1_fill2_16bpc_neon	verified	2	
+ipred	ipred_z3_fill1_16bpc_neon	FAIL	2	line 2821 (ld1): read of 16 bytes at topleft_as_ptr + ((loop1_? * dxy * 2 + 0 - dxy lsr 6) % 4294967296 lsl 1) + 0 not provably within region of length topleft_len * 2
 ipred	ipred_z3_fill2_16bpc_neon	verified	3	
 ipred	ipred_z2_fill1_16bpc_neon	TIMEOUT	300	killed after 300s
-ipred	ipred_z2_fill2_16bpc_neon	verified	8	
-ipred	ipred_z2_fill3_16bpc_neon	verified	10	
+ipred	ipred_z2_fill2_16bpc_neon	verified	10	
+ipred	ipred_z2_fill3_16bpc_neon	verified	7	
 ipred	ipred_z1_upsample_edge_16bpc_neon	verified	0	
 ipred	ipred_z2_upsample_edge_16bpc_neon	verified	0	
 ipred	ipred_z1_filter_edge_16bpc_neon	verified	2	
-ipred	ipred_reverse_16bpc_neon	verified	6	
-ipred	ipred_pixel_set_16bpc_neon	verified	0	
+main	ipred_reverse_16bpc_neon	verified	1	
+ipred	ipred_pixel_set_16bpc_neon	verified	8	
 itx	inv_txfm_add_adst_adst_16x16_8bpc_neon	verified	0	
 itx	inv_txfm_add_adst_adst_16x4_8bpc_neon	verified	0	
 itx	inv_txfm_add_adst_adst_16x8_8bpc_neon	verified	0	
@@ -147,7 +147,7 @@ itx	inv_txfm_add_dct_dct_4x4_8bpc_neon	verified	0
 itx	inv_txfm_add_dct_dct_4x8_8bpc_neon	verified	0	
 itx	inv_txfm_add_dct_dct_64x16_8bpc_neon	verified	0	
 itx	inv_txfm_add_dct_dct_64x32_8bpc_neon	verified	1	
-itx	inv_txfm_add_dct_dct_64x64_8bpc_neon	verified	2	
+itx	inv_txfm_add_dct_dct_64x64_8bpc_neon	verified	3	
 itx	inv_txfm_add_dct_dct_8x16_8bpc_neon	verified	0	
 itx	inv_txfm_add_dct_dct_8x32_8bpc_neon	verified	0	
 itx	inv_txfm_add_dct_dct_8x4_8bpc_neon	verified	0	
@@ -302,7 +302,7 @@ itx	inv_txfm_add_dct_dct_4x16_16bpc_neon	verified	0
 itx	inv_txfm_add_dct_dct_4x4_16bpc_neon	verified	0	
 itx	inv_txfm_add_dct_dct_4x8_16bpc_neon	verified	0	
 itx	inv_txfm_add_dct_dct_64x16_16bpc_neon	verified	1	
-itx	inv_txfm_add_dct_dct_64x32_16bpc_neon	verified	2	
+itx	inv_txfm_add_dct_dct_64x32_16bpc_neon	verified	3	
 itx	inv_txfm_add_dct_dct_64x64_16bpc_neon	verified	5	
 itx	inv_txfm_add_dct_dct_8x16_16bpc_neon	verified	0	
 itx	inv_txfm_add_dct_dct_8x32_16bpc_neon	verified	0	
@@ -350,7 +350,7 @@ itx	inv_txfm_add_flipadst_flipadst_16x8_16bpc_neon	verified	0
 itx	inv_txfm_add_flipadst_flipadst_4x16_16bpc_neon	verified	0	
 itx	inv_txfm_add_flipadst_flipadst_4x4_16bpc_neon	verified	0	
 itx	inv_txfm_add_flipadst_flipadst_4x8_16bpc_neon	verified	0	
-itx	inv_txfm_add_flipadst_flipadst_8x16_16bpc_neon	verified	0	
+itx	inv_txfm_add_flipadst_flipadst_8x16_16bpc_neon	verified	3	
 itx	inv_txfm_add_flipadst_flipadst_8x4_16bpc_neon	verified	0	
 itx	inv_txfm_add_flipadst_flipadst_8x8_16bpc_neon	verified	0	
 itx	inv_txfm_add_flipadst_identity_16x4_16bpc_neon	verified	0	
@@ -401,29 +401,29 @@ itx	inv_txfm_add_identity_identity_8x32_16bpc_neon	verified	0
 itx	inv_txfm_add_identity_identity_8x4_16bpc_neon	verified	0	
 itx	inv_txfm_add_identity_identity_8x8_16bpc_neon	verified	0	
 itx	inv_txfm_add_wht_wht_4x4_16bpc_neon	verified	0	
-loopfilter	lpf_v_sb_y_8bpc_neon	verified	1701	
+loopfilter	lpf_v_sb_y_8bpc_neon	verified	1662	
 loopfilter	lpf_v_sb_uv_8bpc_neon	verified	36	
-loopfilter	lpf_h_sb_y_8bpc_neon	verified	2361	
-loopfilter	lpf_h_sb_uv_8bpc_neon	verified	44	
-loopfilter	lpf_v_sb_y_16bpc_neon	verified	1396	
-loopfilter	lpf_v_sb_uv_16bpc_neon	verified	49	
-loopfilter	lpf_h_sb_y_16bpc_neon	verified	2128	
-loopfilter	lpf_h_sb_uv_16bpc_neon	verified	73	
-looprestoration	wiener_filter7_8bpc_neon	TIMEOUT	2700	killed after 2700s
-looprestoration	wiener_filter5_8bpc_neon	verified	1953	
-looprestoration	sgr_box3_row_h_8bpc_neon	verified	2	
-looprestoration	sgr_box5_row_h_8bpc_neon	verified	2	
-looprestoration	sgr_box35_row_h_8bpc_neon	verified	2	
+loopfilter	lpf_h_sb_y_8bpc_neon	verified	1923	
+loopfilter	lpf_h_sb_uv_8bpc_neon	verified	40	
+loopfilter	lpf_v_sb_y_16bpc_neon	verified	1638	
+loopfilter	lpf_v_sb_uv_16bpc_neon	verified	47	
+loopfilter	lpf_h_sb_y_16bpc_neon	verified	2345	
+loopfilter	lpf_h_sb_uv_16bpc_neon	verified	58	
+looprestoration	wiener_filter7_8bpc_neon	TIMEOUT	300	killed after 300s
+looprestoration	wiener_filter5_8bpc_neon	verified	1696	
+looprestoration	sgr_box3_row_h_8bpc_neon	verified	1	
+looprestoration	sgr_box5_row_h_8bpc_neon	verified	1	
+looprestoration	sgr_box35_row_h_8bpc_neon	verified	1	
 looprestoration	sgr_finish_filter1_2rows_8bpc_neon	verified	0	
 looprestoration	sgr_finish_filter2_2rows_8bpc_neon	verified	0	
 looprestoration	sgr_finish_weighted1_8bpc_neon	verified	0	
 looprestoration	sgr_finish_weighted2_8bpc_neon	verified	0	
 looprestoration	sgr_weighted2_8bpc_neon	verified	0	
-looprestoration	wiener_filter7_16bpc_neon	TIMEOUT	2700	killed after 2700s
-looprestoration	wiener_filter5_16bpc_neon	verified	2012	
-looprestoration	sgr_box3_row_h_16bpc_neon	verified	3	
-looprestoration	sgr_box5_row_h_16bpc_neon	verified	4	
-looprestoration	sgr_box35_row_h_16bpc_neon	verified	4	
+looprestoration	wiener_filter7_16bpc_neon	TIMEOUT	300	killed after 300s
+looprestoration	wiener_filter5_16bpc_neon	verified	1516	
+looprestoration	sgr_box3_row_h_16bpc_neon	verified	1	
+looprestoration	sgr_box5_row_h_16bpc_neon	verified	1	
+looprestoration	sgr_box35_row_h_16bpc_neon	verified	1	
 looprestoration	sgr_finish_filter1_2rows_16bpc_neon	verified	0	
 looprestoration	sgr_finish_filter2_2rows_16bpc_neon	verified	0	
 looprestoration	sgr_finish_weighted1_16bpc_neon	verified	0	
@@ -431,121 +431,162 @@ looprestoration	sgr_finish_weighted2_16bpc_neon	verified	0
 looprestoration	sgr_weighted2_16bpc_neon	verified	0	
 looprestoration	sgr_box3_vert_neon	verified	0	
 looprestoration	sgr_box5_vert_neon	verified	0	
-mc	put_8tap_regular_8bpc_neon	verified	469	
-mc	put_8tap_regular_smooth_8bpc_neon	verified	443	
-mc	put_8tap_regular_sharp_8bpc_neon	verified	417	
-mc	put_8tap_smooth_8bpc_neon	verified	395	
-mc	put_8tap_smooth_regular_8bpc_neon	verified	417	
-mc	put_8tap_smooth_sharp_8bpc_neon	verified	464	
-mc	put_8tap_sharp_8bpc_neon	verified	386	
-mc	put_8tap_sharp_regular_8bpc_neon	verified	419	
-mc	put_8tap_sharp_smooth_8bpc_neon	verified	417	
-mc	put_bilin_8bpc_neon	verified	126	
-mc	prep_8tap_regular_8bpc_neon	verified	480	
-mc	prep_8tap_regular_smooth_8bpc_neon	verified	489	
-mc	prep_8tap_regular_sharp_8bpc_neon	verified	476	
-mc	prep_8tap_smooth_8bpc_neon	verified	567	
-mc	prep_8tap_smooth_regular_8bpc_neon	verified	458	
-mc	prep_8tap_smooth_sharp_8bpc_neon	verified	428	
-mc	prep_8tap_sharp_8bpc_neon	verified	504	
-mc	prep_8tap_sharp_regular_8bpc_neon	verified	435	
-mc	prep_8tap_sharp_smooth_8bpc_neon	verified	465	
-mc	prep_bilin_8bpc_neon	verified	68	
-mc	avg_8bpc_neon	verified	9	
-mc	w_avg_8bpc_neon	verified	7	
-mc	mask_8bpc_neon	verified	9	
-mc	w_mask_420_8bpc_neon	verified	83	
-mc	w_mask_422_8bpc_neon	verified	159	
-mc	w_mask_444_8bpc_neon	verified	91	
+mc	put_8tap_regular_8bpc_neon	rejected	379	line 4568 (ld1): read of 8 bytes at src_as_ptr + src_stride * 2 + (src_stride lsl 1) * 6 + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_regular_8bpc_neon_padded	verified	376	
+mc	put_8tap_regular_smooth_8bpc_neon	rejected	228	line 4568 (ld1): read of 8 bytes at src_as_ptr + src_stride * 2 + (src_stride lsl 1) * 6 + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_regular_smooth_8bpc_neon_padded	verified	226	
+mc	put_8tap_regular_sharp_8bpc_neon	rejected	181	line 3539 (ld1): read of 8 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 8 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 16 not provably within region of length src_len * 1
+mc	put_8tap_regular_sharp_8bpc_neon_padded	verified	225	
+mc	put_8tap_smooth_8bpc_neon	rejected	189	line 4568 (ld1): read of 8 bytes at src_as_ptr + src_stride * 2 + (src_stride lsl 1) * 6 + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_smooth_8bpc_neon_padded	verified	181	
+mc	put_8tap_smooth_regular_8bpc_neon	rejected	205	line 4568 (ld1): read of 8 bytes at src_as_ptr + src_stride * 2 + (src_stride lsl 1) * 6 + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_smooth_regular_8bpc_neon_padded	verified	196	
+mc	put_8tap_smooth_sharp_8bpc_neon	rejected	190	line 3539 (ld1): read of 8 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 8 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 16 not provably within region of length src_len * 1
+mc	put_8tap_smooth_sharp_8bpc_neon_padded	verified	241	
+mc	put_8tap_sharp_8bpc_neon	rejected	185	line 3539 (ld1): read of 8 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 8 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 16 not provably within region of length src_len * 1
+mc	put_8tap_sharp_8bpc_neon_padded	verified	203	
+mc	put_8tap_sharp_regular_8bpc_neon	rejected	187	line 3539 (ld1): read of 8 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 8 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 16 not provably within region of length src_len * 1
+mc	put_8tap_sharp_regular_8bpc_neon_padded	verified	213	
+mc	put_8tap_sharp_smooth_8bpc_neon	rejected	277	line 3539 (ld1): read of 8 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 8 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 16 not provably within region of length src_len * 1
+mc	put_8tap_sharp_smooth_8bpc_neon_padded	verified	300	
+mc	put_bilin_8bpc_neon	verified	13	
+mc	prep_8tap_regular_8bpc_neon	verified	266	
+mc	prep_8tap_regular_smooth_8bpc_neon	verified	303	
+mc	prep_8tap_regular_sharp_8bpc_neon	rejected	288	line 6367 (ld1): read of 8 bytes at 0 - src_stride * 250 + src_as_ptr + (src_stride lsl 1) * 204 - (src_stride lsl 3) * 3 + loop3_? * 8 + 16 not provably within region of length src_len * 1
+mc	prep_8tap_regular_sharp_8bpc_neon_padded	verified	261	
+mc	prep_8tap_smooth_8bpc_neon	verified	239	
+mc	prep_8tap_smooth_regular_8bpc_neon	verified	317	
+mc	prep_8tap_smooth_sharp_8bpc_neon	rejected	281	line 6367 (ld1): read of 8 bytes at 0 - src_stride * 122 + src_as_ptr + (src_stride lsl 1) * 108 - (src_stride lsl 3) * 3 + loop3_? * 8 + 16 not provably within region of length src_len * 1
+mc	prep_8tap_smooth_sharp_8bpc_neon_padded	verified	239	
+mc	prep_8tap_sharp_8bpc_neon	rejected	209	line 6367 (ld1): read of 8 bytes at 0 - src_stride * 26 + src_as_ptr + (src_stride lsl 1) * 36 - (src_stride lsl 3) * 3 + loop3_? * 8 + 16 not provably within region of length src_len * 1
+mc	prep_8tap_sharp_8bpc_neon_padded	verified	232	
+mc	prep_8tap_sharp_regular_8bpc_neon	rejected	287	line 6367 (ld1): read of 8 bytes at 0 - src_stride * 122 + src_as_ptr + (src_stride lsl 1) * 108 - (src_stride lsl 3) * 3 + loop3_? * 8 + 16 not provably within region of length src_len * 1
+mc	prep_8tap_sharp_regular_8bpc_neon_padded	verified	260	
+mc	prep_8tap_sharp_smooth_8bpc_neon	rejected	278	line 6367 (ld1): read of 8 bytes at 0 - src_stride * 26 + src_as_ptr + (src_stride lsl 1) * 36 - (src_stride lsl 3) * 3 + loop3_? * 8 + 16 not provably within region of length src_len * 1
+mc	prep_8tap_sharp_smooth_8bpc_neon_padded	verified	266	
+mc	prep_bilin_8bpc_neon	verified	14	
+mc	avg_8bpc_neon	verified	1	
+mc	w_avg_8bpc_neon	verified	1	
+mc	mask_8bpc_neon	verified	1	
+mc	w_mask_420_8bpc_neon	verified	4	
+mc	w_mask_422_8bpc_neon	verified	5	
+mc	w_mask_444_8bpc_neon	verified	4	
 mc	blend_8bpc_neon	verified	1	
 mc	blend_v_8bpc_neon	verified	1	
-mc	blend_h_8bpc_neon	verified	6	
+mc	blend_h_8bpc_neon	verified	1	
 mc	emu_edge_8bpc_neon	TIMEOUT	300	killed after 300s
 mc	warp_affine_8x8_8bpc_neon	verified	1	
 mc	warp_affine_8x8t_8bpc_neon	verified	1	
-mc	put_neon	verified	6	
-mc	prep_neon	verified	5	
-mc	put_8tap_regular_16bpc_neon	verified	119	
-mc	put_8tap_regular_smooth_16bpc_neon	verified	118	
-mc	put_8tap_regular_sharp_16bpc_neon	verified	115	
-mc	put_8tap_smooth_16bpc_neon	verified	116	
-mc	put_8tap_smooth_regular_16bpc_neon	verified	125	
-mc	put_8tap_smooth_sharp_16bpc_neon	verified	121	
-mc	put_8tap_sharp_16bpc_neon	verified	128	
-mc	put_8tap_sharp_regular_16bpc_neon	verified	126	
-mc	put_8tap_sharp_smooth_16bpc_neon	verified	127	
-mc	put_bilin_16bpc_neon	verified	59	
-mc	prep_8tap_regular_16bpc_neon	verified	115	
-mc	prep_8tap_regular_smooth_16bpc_neon	verified	121	
-mc	prep_8tap_regular_sharp_16bpc_neon	verified	124	
-mc	prep_8tap_smooth_16bpc_neon	verified	125	
-mc	prep_8tap_smooth_regular_16bpc_neon	verified	133	
-mc	prep_8tap_smooth_sharp_16bpc_neon	verified	124	
-mc	prep_8tap_sharp_16bpc_neon	verified	113	
-mc	prep_8tap_sharp_regular_16bpc_neon	verified	127	
-mc	prep_8tap_sharp_smooth_16bpc_neon	verified	130	
-mc	prep_bilin_16bpc_neon	verified	67	
-mc	avg_16bpc_neon	verified	5	
-mc	w_avg_16bpc_neon	verified	5	
-mc	mask_16bpc_neon	verified	6	
-mc	w_mask_420_16bpc_neon	verified	42	
-mc	w_mask_422_16bpc_neon	verified	41	
-mc	w_mask_444_16bpc_neon	verified	24	
+mc	put_neon	verified	1	
+mc	prep_neon	verified	0	
+mc	put_8tap_regular_16bpc_neon	rejected	58	line 5048 (ld1): read of 16 bytes at src_as_ptr + (3 * src_stride / 2 + 3) * 2 - src_stride + (src_stride lsl 1) * 6 - 2 not provably within region of length src_len * 2
+mc	put_8tap_regular_16bpc_neon_padded	verified	56	
+mc	put_8tap_regular_smooth_16bpc_neon	rejected	60	line 5048 (ld1): read of 16 bytes at src_as_ptr + (3 * src_stride / 2 + 3) * 2 - src_stride + (src_stride lsl 1) * 6 - 2 not provably within region of length src_len * 2
+mc	put_8tap_regular_smooth_16bpc_neon_padded	verified	59	
+mc	put_8tap_regular_sharp_16bpc_neon	rejected	39	line 4183 (ld1): read of 16 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 16 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 32 not provably within region of length src_len * 2
+mc	put_8tap_regular_sharp_16bpc_neon_padded	verified	68	
+mc	put_8tap_smooth_16bpc_neon	rejected	63	line 5048 (ld1): read of 16 bytes at src_as_ptr + (3 * src_stride / 2 + 3) * 2 - src_stride + (src_stride lsl 1) * 6 - 2 not provably within region of length src_len * 2
+mc	put_8tap_smooth_16bpc_neon_padded	verified	63	
+mc	put_8tap_smooth_regular_16bpc_neon	rejected	60	line 5048 (ld1): read of 16 bytes at src_as_ptr + (3 * src_stride / 2 + 3) * 2 - src_stride + (src_stride lsl 1) * 6 - 2 not provably within region of length src_len * 2
+mc	put_8tap_smooth_regular_16bpc_neon_padded	verified	61	
+mc	put_8tap_smooth_sharp_16bpc_neon	rejected	35	line 4183 (ld1): read of 16 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 16 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 32 not provably within region of length src_len * 2
+mc	put_8tap_smooth_sharp_16bpc_neon_padded	verified	64	
+mc	put_8tap_sharp_16bpc_neon	rejected	31	line 4183 (ld1): read of 16 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 16 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 32 not provably within region of length src_len * 2
+mc	put_8tap_sharp_16bpc_neon_padded	verified	59	
+mc	put_8tap_sharp_regular_16bpc_neon	rejected	32	line 4183 (ld1): read of 16 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 16 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 32 not provably within region of length src_len * 2
+mc	put_8tap_sharp_regular_16bpc_neon_padded	verified	64	
+mc	put_8tap_sharp_smooth_16bpc_neon	rejected	33	line 4183 (ld1): read of 16 bytes at 0 - src_stride * h * 4 + src_as_ptr + src_stride * 16 + loop0_? * 16 - (src_stride lsl 3) + (src_stride lsl 1) * 4 + 32 not provably within region of length src_len * 2
+mc	put_8tap_sharp_smooth_16bpc_neon_padded	verified	67	
+mc	put_bilin_16bpc_neon	verified	22	
+mc	prep_8tap_regular_16bpc_neon	verified	69	
+mc	prep_8tap_regular_smooth_16bpc_neon	verified	59	
+mc	prep_8tap_regular_sharp_16bpc_neon	rejected	32	line 6805 (ld1): read of 16 bytes at 0 - src_stride * 26 + src_as_ptr + (src_stride lsl 1) * 36 - (src_stride lsl 3) * 3 + loop3_? * 16 + 32 not provably within region of length src_len * 2
+mc	prep_8tap_regular_sharp_16bpc_neon_padded	verified	64	
+mc	prep_8tap_smooth_16bpc_neon	verified	61	
+mc	prep_8tap_smooth_regular_16bpc_neon	verified	63	
+mc	prep_8tap_smooth_sharp_16bpc_neon	rejected	31	line 6805 (ld1): read of 16 bytes at 0 - src_stride * 58 + src_as_ptr + (src_stride lsl 1) * 60 - (src_stride lsl 3) * 3 + loop3_? * 16 + 32 not provably within region of length src_len * 2
+mc	prep_8tap_smooth_sharp_16bpc_neon_padded	verified	72	
+mc	prep_8tap_sharp_16bpc_neon	rejected	35	line 6805 (ld1): read of 16 bytes at 0 - src_stride * 26 + src_as_ptr + (src_stride lsl 1) * 36 - (src_stride lsl 3) * 3 + loop3_? * 16 + 32 not provably within region of length src_len * 2
+mc	prep_8tap_sharp_16bpc_neon_padded	verified	50	
+mc	prep_8tap_sharp_regular_16bpc_neon	rejected	33	line 6805 (ld1): read of 16 bytes at 0 - src_stride * 122 + src_as_ptr + (src_stride lsl 1) * 108 - (src_stride lsl 3) * 3 + loop3_? * 16 + 32 not provably within region of length src_len * 2
+mc	prep_8tap_sharp_regular_16bpc_neon_padded	verified	66	
+mc	prep_8tap_sharp_smooth_16bpc_neon	rejected	32	line 6805 (ld1): read of 16 bytes at 0 - src_stride * 58 + src_as_ptr + (src_stride lsl 1) * 60 - (src_stride lsl 3) * 3 + loop3_? * 16 + 32 not provably within region of length src_len * 2
+mc	prep_8tap_sharp_smooth_16bpc_neon_padded	verified	65	
+mc	prep_bilin_16bpc_neon	verified	18	
+mc	avg_16bpc_neon	verified	1	
+mc	w_avg_16bpc_neon	verified	1	
+mc	mask_16bpc_neon	verified	1	
+mc	w_mask_420_16bpc_neon	verified	5	
+mc	w_mask_422_16bpc_neon	verified	7	
+mc	w_mask_444_16bpc_neon	verified	5	
 mc	blend_16bpc_neon	verified	1	
 mc	blend_v_16bpc_neon	verified	1	
-mc	blend_h_16bpc_neon	verified	7	
+mc	blend_h_16bpc_neon	verified	2	
 mc	emu_edge_16bpc_neon	TIMEOUT	300	killed after 300s
 mc	warp_affine_8x8_16bpc_neon	verified	1	
 mc	warp_affine_8x8t_16bpc_neon	verified	1	
-mc	put_16bpc_neon	verified	4	
-mc	prep_16bpc_neon	verified	4	
-mc	put_8tap_regular_8bpc_neon_dotprod	verified	31	
-mc	put_8tap_regular_smooth_8bpc_neon_dotprod	verified	35	
-mc	put_8tap_regular_sharp_8bpc_neon_dotprod	verified	32	
-mc	put_8tap_smooth_8bpc_neon_dotprod	verified	38	
-mc	put_8tap_smooth_regular_8bpc_neon_dotprod	verified	30	
-mc	put_8tap_smooth_sharp_8bpc_neon_dotprod	verified	31	
-mc	put_8tap_sharp_8bpc_neon_dotprod	verified	32	
-mc	put_8tap_sharp_regular_8bpc_neon_dotprod	verified	37	
-mc	put_8tap_sharp_smooth_8bpc_neon_dotprod	verified	37	
-mc	prep_8tap_regular_8bpc_neon_dotprod	verified	29	
-mc	prep_8tap_regular_smooth_8bpc_neon_dotprod	verified	36	
-mc	prep_8tap_regular_sharp_8bpc_neon_dotprod	verified	29	
-mc	prep_8tap_smooth_8bpc_neon_dotprod	verified	35	
-mc	prep_8tap_smooth_regular_8bpc_neon_dotprod	verified	32	
-mc	prep_8tap_smooth_sharp_8bpc_neon_dotprod	verified	28	
-mc	prep_8tap_sharp_8bpc_neon_dotprod	verified	31	
-mc	prep_8tap_sharp_regular_8bpc_neon_dotprod	verified	32	
-mc	prep_8tap_sharp_smooth_8bpc_neon_dotprod	verified	32	
-mc	put_8tap_regular_8bpc_neon_i8mm	verified	34	
-mc	put_8tap_regular_smooth_8bpc_neon_i8mm	verified	33	
-mc	put_8tap_regular_sharp_8bpc_neon_i8mm	verified	32	
-mc	put_8tap_smooth_8bpc_neon_i8mm	verified	37	
-mc	put_8tap_smooth_regular_8bpc_neon_i8mm	verified	34	
-mc	put_8tap_smooth_sharp_8bpc_neon_i8mm	verified	33	
-mc	put_8tap_sharp_8bpc_neon_i8mm	verified	35	
-mc	put_8tap_sharp_regular_8bpc_neon_i8mm	verified	35	
-mc	put_8tap_sharp_smooth_8bpc_neon_i8mm	verified	33	
-mc	prep_8tap_regular_8bpc_neon_i8mm	verified	32	
-mc	prep_8tap_regular_smooth_8bpc_neon_i8mm	verified	33	
-mc	prep_8tap_regular_sharp_8bpc_neon_i8mm	verified	30	
-mc	prep_8tap_smooth_8bpc_neon_i8mm	verified	33	
-mc	prep_8tap_smooth_regular_8bpc_neon_i8mm	verified	31	
-mc	prep_8tap_smooth_sharp_8bpc_neon_i8mm	verified	33	
-mc	prep_8tap_sharp_8bpc_neon_i8mm	verified	31	
-mc	prep_8tap_sharp_regular_8bpc_neon_i8mm	verified	30	
-mc	prep_8tap_sharp_smooth_8bpc_neon_i8mm	verified	32	
-msac	msac_decode_symbol_adapt4_neon	verified	4	
-msac	msac_decode_symbol_adapt8_neon	verified	63	
-msac	msac_decode_symbol_adapt16_neon	verified	425	
+mc	put_16bpc_neon	verified	1	
+mc	prep_16bpc_neon	verified	1	
+mc	put_8tap_regular_8bpc_neon_dotprod	verified	3	
+mc	put_8tap_regular_smooth_8bpc_neon_dotprod	verified	4	
+mc	put_8tap_regular_sharp_8bpc_neon_dotprod	rejected	3	line 1245 (ld1): read of 8 bytes at src_as_ptr + src_stride * 10 - (src_stride lsl 1) + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_regular_sharp_8bpc_neon_dotprod_padded	verified	4	
+mc	put_8tap_smooth_8bpc_neon_dotprod	verified	3	
+mc	put_8tap_smooth_regular_8bpc_neon_dotprod	verified	3	
+mc	put_8tap_smooth_sharp_8bpc_neon_dotprod	rejected	3	line 1245 (ld1): read of 8 bytes at src_as_ptr + src_stride * 10 - (src_stride lsl 1) + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_smooth_sharp_8bpc_neon_dotprod_padded	verified	4	
+mc	put_8tap_sharp_8bpc_neon_dotprod	rejected	3	line 1245 (ld1): read of 8 bytes at src_as_ptr + src_stride * 10 - (src_stride lsl 1) + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_sharp_8bpc_neon_dotprod_padded	verified	4	
+mc	put_8tap_sharp_regular_8bpc_neon_dotprod	verified	4	
+mc	put_8tap_sharp_smooth_8bpc_neon_dotprod	verified	4	
+mc	prep_8tap_regular_8bpc_neon_dotprod	verified	4	
+mc	prep_8tap_regular_smooth_8bpc_neon_dotprod	verified	4	
+mc	prep_8tap_regular_sharp_8bpc_neon_dotprod	rejected	4	line 357 (ldr): read of 16 bytes at src_as_ptr + src_stride * 12 - (src_stride lsl 1) + 3 - 3 not provably within region of length src_len * 1
+mc	prep_8tap_regular_sharp_8bpc_neon_dotprod_padded	verified	4	
+mc	prep_8tap_smooth_8bpc_neon_dotprod	verified	4	
+mc	prep_8tap_smooth_regular_8bpc_neon_dotprod	verified	4	
+mc	prep_8tap_smooth_sharp_8bpc_neon_dotprod	rejected	4	line 357 (ldr): read of 16 bytes at src_as_ptr + src_stride * 12 - (src_stride lsl 1) + 3 - 3 not provably within region of length src_len * 1
+mc	prep_8tap_smooth_sharp_8bpc_neon_dotprod_padded	verified	4	
+mc	prep_8tap_sharp_8bpc_neon_dotprod	rejected	4	line 357 (ldr): read of 16 bytes at src_as_ptr + src_stride * 12 - (src_stride lsl 1) + 3 - 3 not provably within region of length src_len * 1
+mc	prep_8tap_sharp_8bpc_neon_dotprod_padded	verified	4	
+mc	prep_8tap_sharp_regular_8bpc_neon_dotprod	verified	4	
+mc	prep_8tap_sharp_smooth_8bpc_neon_dotprod	verified	4	
+mc	put_8tap_regular_8bpc_neon_i8mm	verified	4	
+mc	put_8tap_regular_smooth_8bpc_neon_i8mm	verified	4	
+mc	put_8tap_regular_sharp_8bpc_neon_i8mm	rejected	4	line 2930 (ld1): read of 8 bytes at src_as_ptr + src_stride * 10 - (src_stride lsl 1) + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_regular_sharp_8bpc_neon_i8mm_padded	verified	4	
+mc	put_8tap_smooth_8bpc_neon_i8mm	verified	4	
+mc	put_8tap_smooth_regular_8bpc_neon_i8mm	verified	4	
+mc	put_8tap_smooth_sharp_8bpc_neon_i8mm	rejected	3	line 2930 (ld1): read of 8 bytes at src_as_ptr + src_stride * 10 - (src_stride lsl 1) + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_smooth_sharp_8bpc_neon_i8mm_padded	verified	4	
+mc	put_8tap_sharp_8bpc_neon_i8mm	rejected	3	line 2930 (ld1): read of 8 bytes at src_as_ptr + src_stride * 10 - (src_stride lsl 1) + 3 - 1 not provably within region of length src_len * 1
+mc	put_8tap_sharp_8bpc_neon_i8mm_padded	verified	4	
+mc	put_8tap_sharp_regular_8bpc_neon_i8mm	verified	6	
+mc	put_8tap_sharp_smooth_8bpc_neon_i8mm	verified	10	
+mc	prep_8tap_regular_8bpc_neon_i8mm	verified	10	
+mc	prep_8tap_regular_smooth_8bpc_neon_i8mm	verified	4	
+mc	prep_8tap_regular_sharp_8bpc_neon_i8mm	rejected	4	line 1929 (ldr): read of 16 bytes at src_as_ptr + src_stride * 12 - (src_stride lsl 1) + 3 - 3 not provably within region of length src_len * 1
+mc	prep_8tap_regular_sharp_8bpc_neon_i8mm_padded	verified	4	
+mc	prep_8tap_smooth_8bpc_neon_i8mm	verified	4	
+mc	prep_8tap_smooth_regular_8bpc_neon_i8mm	verified	4	
+mc	prep_8tap_smooth_sharp_8bpc_neon_i8mm	rejected	3	line 1929 (ldr): read of 16 bytes at src_as_ptr + src_stride * 12 - (src_stride lsl 1) + 3 - 3 not provably within region of length src_len * 1
+mc	prep_8tap_smooth_sharp_8bpc_neon_i8mm_padded	verified	4	
+mc	prep_8tap_sharp_8bpc_neon_i8mm	rejected	3	line 1929 (ldr): read of 16 bytes at src_as_ptr + src_stride * 12 - (src_stride lsl 1) + 3 - 3 not provably within region of length src_len * 1
+mc	prep_8tap_sharp_8bpc_neon_i8mm_padded	verified	3	
+mc	prep_8tap_sharp_regular_8bpc_neon_i8mm	verified	4	
+mc	prep_8tap_sharp_smooth_8bpc_neon_i8mm	verified	3	
+msac	msac_decode_symbol_adapt4_neon	verified	5	
+msac	msac_decode_symbol_adapt8_neon	verified	50	
+msac	msac_decode_symbol_adapt16_neon	verified	356	
 msac	msac_decode_bool_adapt_neon	verified	2	
-msac	msac_decode_bool_neon	verified	2	
+msac	msac_decode_bool_neon	verified	1	
 msac	msac_decode_bool_equi_neon	verified	0	
 msac	msac_decode_hi_tok_neon	TIMEOUT	300	killed after 300s
-refmvs	splat_mv_neon	verified	1	
-refmvs	save_tmvs_neon	FAIL	0	line 47 (ld1): read of 8 bytes at ref_sign_as_ptr + 0 not provably within region of length ref_sign_len * 1
+refmvs	splat_mv_neon	verified	0	
+refmvs	save_tmvs_neon	rejected	0	line 47 (ld1): read of 8 bytes at ref_sign_as_ptr + 0 not provably within region of length ref_sign_len * 1
+refmvs	save_tmvs_neon_padded	FAIL	0	line 103 (ldr): read of 16 bytes at .rodata + (lane_5 atleast 0 atmost 65535 % 4294967296 lsl 4) + 32 not provably within region of length 344 holding mv_tbls
 refmvs	load_tmvs_neon	TIMEOUT	300	killed after 300s
 main	ipred_reverse_8bpc_neon	verified	0	
-main	ipred_reverse_16bpc_neon	verified	3	
+main	ipred_reverse_16bpc_neon	verified	1	
 main	ipred_z1_upsample_edge_8bpc_neon	verified	0	
 main	ipred_z2_upsample_edge_8bpc_neon	verified	0	
