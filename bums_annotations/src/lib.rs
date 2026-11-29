@@ -10,6 +10,7 @@ use bums::common::*;
 
 #[derive(Debug)]
 struct CallColon {
+    visibility: Visibility,
     item_fn: Signature,
     _end_token: Token![;],
 }
@@ -17,6 +18,7 @@ struct CallColon {
 impl Parse for CallColon {
     fn parse(input: ParseStream) -> Result<Self> {
         Ok(Self {
+            visibility: input.parse()?,
             item_fn: input.parse()?,
             _end_token: input.parse()?,
         })
@@ -2630,8 +2632,9 @@ pub fn parse_annotation(attr: TokenStream, item: TokenStream) -> Result<Annotati
         _ => (quote! {}, quote! { #output }, quote! { #invocation }),
     };
     let link_name = (vars.item_fn.ident != symbol).then(|| quote! { #[link_name = #symbol] });
+    let visibility = &vars.visibility;
     let unsafe_block: Stmt = parse_quote! {
-        #original_fn_call {
+        #visibility #original_fn_call {
 
             #asserts;
 
@@ -4372,6 +4375,15 @@ mod tests {
                 spelled(output)
             );
         }
+    }
+
+    #[test]
+    fn the_wrapper_keeps_the_declared_visibility() {
+        let attr: TokenStream = quote! { "f.S", buf.as_ptr(), buf.len() };
+        let item: TokenStream = quote! { pub(super) fn f(buf: &[u8]); };
+        let annotation = parse_annotation(attr, item).expect("annotation parses");
+        let expansion = without_spaces(&annotation.expansion.to_string());
+        assert!(expansion.starts_with("pub(super)fnf("), "{expansion}");
     }
 
     #[test]
