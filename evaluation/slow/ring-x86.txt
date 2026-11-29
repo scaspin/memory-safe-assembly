@@ -1,0 +1,6 @@
+aesni_gcm_encrypt
+aesni_gcm_decrypt
+chacha20_poly1305_open_avx2
+bn_mul4x_mont
+bn_sqr8x_mont
+bn_mul_mont_nohw

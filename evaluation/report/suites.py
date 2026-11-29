@@ -52,6 +52,8 @@ SUITES = [
     _suite("blake3", "blake3-secp256k1-playground", "BLAKE3", "aarch64", "Cryptography", "crypto", *BLAKE3_ASM, split=BY_FILE_BLAKE3, cost=0.02),
     _suite("blake3-x86", "blake3-secp256k1-playground", "BLAKE3", "x86-64", "Cryptography", "crypto", *BLAKE3_ASM, split=BY_FILE_BLAKE3, cost=0.01),
     _suite("secsep-x86", "secsep-playground", "BoringSSL (SecSep set)", "x86-64", "Cryptography", "crypto", *SECSEP_ASM, cost=0.6),
+    _suite("ring", "ring-playground", "ring", "aarch64", "Cryptography", "crypto", cost=0.05),
+    _suite("ring-x86", "ring-playground", "ring", "x86-64", "Cryptography", "crypto", cost=0.6),
     _suite("candle", "candle-playground", "candle", "aarch64", "Math", "numeric", cost=0.01),
     _suite("openblas", "openblas-playground", "OpenBLAS", "aarch64", "Math", "numeric", cost=0.01),
     _suite("openblas-x86", "openblas-playground", "OpenBLAS", "x86-64", "Math", "numeric", cost=0.2),
@@ -63,7 +65,7 @@ SUITES = [
 ]
 BY_NAME = {suite.name: suite for suite in SUITES}
 ALIASES = {"crypto": "awslc", "crypto-x86": "awslc-x86"}
-LIBRARY_ORDER = ["AWS-LC", "OpenSSL", "BoringSSL (SecSep set)", "corecrypto", "graviola", "s2n-bignum",
+LIBRARY_ORDER = ["AWS-LC", "OpenSSL", "BoringSSL (SecSep set)", "ring", "corecrypto", "graviola", "s2n-bignum",
                  "BLAKE3", "secp256k1", "candle", "OpenBLAS", "ISA-L", "zlib-ng", "zstd",
                  "libjpeg-turbo", "FFmpeg", "rav1d/dav1d"]
 
