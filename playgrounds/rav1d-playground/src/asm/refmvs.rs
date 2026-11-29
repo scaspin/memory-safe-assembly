@@ -7,7 +7,7 @@ use bums_macros as bums;
 fn splat_mv_neon(rr: &mut [&mut [u8]], rmv: &[u64], bx4: usize, bw4: usize, bh4: usize);
 
 #[bums::check_mem_safe("refmvs.S", rejects, rp.as_mut_ptr(), stride, rr.as_ptr(), ref_sign.as_ptr(), col_end8, row_end8, col_start8, row_start8,
-    [rp.len() == stride * 16, rr == [&[u8; 24 * col_end8]; 31], rr.iter().all(|row| row.iter().skip(10).step_by(12).all(|bs| *bs <= 21)), ref_sign.len() == 7, col_end8 > col_start8, col_end8 <= 8192, row_end8 > row_start8, row_end8 <= 8192, stride >= 1])]
+    [rp.len() == stride * 16, rr == [&[u8; 24 * col_end8]; 31], rr.iter().all(|row| row.iter().skip(10).step_by(12).all(|bs| *bs <= 21)), ref_sign.len() == 7, ref_sign[..7] <= 1, col_end8 > col_start8, col_end8 <= 8192, row_end8 > row_start8, row_end8 <= 8192, stride >= 1])]
 fn save_tmvs_neon(
     rp: &mut [u64],
     stride: usize,
@@ -20,7 +20,7 @@ fn save_tmvs_neon(
 );
 
 #[bums::check_mem_safe("refmvs.S", symbol = "save_tmvs_neon", rp.as_mut_ptr(), stride, rr.as_ptr(), ref_sign.as_ptr(), col_end8, row_end8, col_start8, row_start8,
-    [rp.len() == stride * 16, rr == [&[u8; 24 * col_end8 + 4]; 31], rr.iter().all(|row| row.iter().skip(10).step_by(12).all(|bs| *bs <= 21)), ref_sign.len() == 8, col_end8 > col_start8, col_end8 <= 8192, row_end8 > row_start8, row_end8 <= 8192, stride >= 1])]
+    [rp.len() == stride * 16, rr == [&[u8; 24 * col_end8 + 4]; 31], rr.iter().all(|row| row.iter().skip(10).step_by(12).all(|bs| *bs <= 21)), ref_sign.len() == 8, ref_sign[..7] <= 1, col_end8 > col_start8, col_end8 <= 8192, row_end8 > row_start8, row_end8 <= 8192, stride >= 1])]
 fn save_tmvs_neon_padded(
     rp: &mut [u64],
     stride: usize,

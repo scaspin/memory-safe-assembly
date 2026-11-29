@@ -491,6 +491,7 @@ impl<M: Machine> Engine<M> {
     ) -> Option<bool> {
         log::info!("jump condition: {}", expression.clone());
 
+        self.leave_inner_loops_before(pc);
         if let Some(active) = self.loops.active.last().cloned()
             && active.pc == pc
         {
@@ -1539,6 +1540,26 @@ impl<M: Machine> Engine<M> {
             }
         }
         cells
+    }
+
+    fn proves_the_recorded_step(
+        &self,
+        recorded: &LoopInvariant,
+        before: &RegisterValue,
+        now: &RegisterValue,
+    ) -> bool {
+        let LoopInvariant::Linear(step) = recorded else {
+            return false;
+        };
+        let symbolic =
+            |value: &RegisterValue| value.base.is_some() && value.kind != RegisterKind::Number;
+        symbolic(before)
+            && symbolic(now)
+            && self.proves_within_budget(AbstractComparison::new(
+                "==",
+                value_of(now),
+                generate_expression("+", value_of(before), step.clone()),
+            ))
     }
 
     fn advances_a_pointer(&self, before: &RegisterValue, now: &RegisterValue) -> bool {
@@ -5429,6 +5450,69 @@ impl<M: Machine> Engine<M> {
         })
     }
 
+    fn leave_if_exited(
+        &mut self,
+        active: &ActiveLoop,
+    ) -> Option<(usize, Vec<(AbstractComparison, bool)>)> {
+        let since = active.history_len.min(self.jump_history.len());
+        let index = self.jump_history[since..].iter().position(|record| {
+            active
+                .exits
+                .iter()
+                .any(|(exit, go_on)| record.point.pc == *exit && record.taken != *go_on)
+        })?;
+        let exit_pc = self.jump_history[since + index].point.pc;
+        let prefix: Vec<(AbstractComparison, bool)> = self.jump_history[since + index + 1..]
+            .iter()
+            .map(|record| (record.point.condition.clone(), record.taken))
+            .collect();
+        let leaving = self.jump_history[since + index].point.condition.clone();
+        let left_by = self.jump_history[since + index].taken;
+        let mut walked: BTreeSet<usize> = self.jump_history[since..]
+            .iter()
+            .map(|record| record.point.pc)
+            .collect();
+        walked.insert(active.pc);
+        self.loops.active.pop();
+        self.release_loop(active);
+        self.jump_history
+            .retain(|record| !walked.contains(&record.point.pc));
+        self.add_constraint(leaving, left_by);
+        for (condition, taken) in &prefix {
+            self.add_constraint(condition.clone(), *taken);
+        }
+        Some((exit_pc, prefix))
+    }
+
+    fn leave_inner_loops_before(&mut self, pc: usize) {
+        let outer = self.loops.active.iter().rposition(|open| open.pc == pc);
+        let back_edge_body = match self.program.code[pc].flow() {
+            Flow::Branch(label) => self
+                .resolve_jump_target(label, pc)
+                .ok()
+                .filter(|&start| start < pc)
+                .map(|start| start..pc),
+            _ => None,
+        };
+        while let Some(inner) = self.loops.active.last().cloned() {
+            let nested_in_outer = outer.is_some_and(|o| self.loops.active.len() > o + 1);
+            let enclosed = back_edge_body
+                .as_ref()
+                .is_some_and(|body| body.contains(&inner.pc));
+            if !(nested_in_outer || enclosed) {
+                return;
+            }
+            match self.leave_if_exited(&inner) {
+                Some((exit_pc, _)) => log::info!(
+                    "{} at line {} left through line {exit_pc} before line {pc} came round",
+                    inner.id,
+                    inner.pc
+                ),
+                None => return,
+            }
+        }
+    }
+
     fn discharge_active_loop(
         &mut self,
         active: ActiveLoop,
@@ -5436,33 +5520,7 @@ impl<M: Machine> Engine<M> {
     ) -> Discharge {
         let _resolving = profile::enter(Phase::LoopResolution);
         let since = active.history_len.min(self.jump_history.len());
-        let left_through = self.jump_history[since..].iter().position(|record| {
-            active
-                .exits
-                .iter()
-                .any(|(exit, go_on)| record.point.pc == *exit && record.taken != *go_on)
-        });
-        if let Some(index) = left_through {
-            let exit_pc = self.jump_history[since + index].point.pc;
-            let prefix: Vec<(AbstractComparison, bool)> = self.jump_history[since + index + 1..]
-                .iter()
-                .map(|record| (record.point.condition.clone(), record.taken))
-                .collect();
-            let leaving = self.jump_history[since + index].point.condition.clone();
-            let left_by = self.jump_history[since + index].taken;
-            let mut walked: BTreeSet<usize> = self.jump_history[since..]
-                .iter()
-                .map(|record| record.point.pc)
-                .collect();
-            walked.insert(active.pc);
-            self.loops.active.pop();
-            self.release_loop(&active);
-            self.jump_history
-                .retain(|record| !walked.contains(&record.point.pc));
-            self.add_constraint(leaving, left_by);
-            for (condition, taken) in &prefix {
-                self.add_constraint(condition.clone(), *taken);
-            }
+        if let Some((exit_pc, prefix)) = self.leave_if_exited(&active) {
             log::info!(
                 "{} at line {} left through line {exit_pc} and re-entered",
                 active.id,
@@ -5804,7 +5862,9 @@ impl<M: Machine> Engine<M> {
                     .map_or(LoopInvariant::Fixed, |(_, invariant)| invariant.clone());
                 let advanced_as_recorded = recorded == LoopInvariant::NonDecreasing
                     && self.advances_a_pointer(before, &now);
-                !(recorded.subsumes(&seen[0]) || advanced_as_recorded)
+                !(recorded.subsumes(&seen[0])
+                    || advanced_as_recorded
+                    || self.proves_the_recorded_step(&recorded, before, &now))
             })
             .map(|(cell, _)| cell)
             .chain(clobbered_cells)
