@@ -14,10 +14,13 @@ All findings were collected 2026-11-12. Library versions:
 | ISA-L | master (the playground was built from `96be773`; the asm compared equal) |
 | zlib-ng | 2.3.3 |
 | OpenBLAS | develop `6c302c8` |
-| candle | main `cfcbd71` |
+| candle | main `cfcbd71`; C3/C4 re-checked against crates.io `candle-core 0.9.2` (2026-11-24) |
+| libjpeg-turbo | playground built from `3ef3367`; C7 asm matches upstream `3ef3367` |
 | aws-lc | `/Users/shai/Documents/Princeton/aws-lc` at `f1468511a`; A4 re-run on main `13187c3` (2026-11-12) |
 | aws-lc-rs | main `4d26a24` (1.19.0, 2026-11-12) |
-| OpenSSL | Homebrew 3.4.1, 4.1.0 (and 1.1.1w), for the A4 cross-check |
+| OpenSSL | Homebrew 3.4.1, 4.1.0 (and 1.1.1w), for the A4 cross-check; B11 from `openssl-playground` asm (4.1.0) |
+| ring | main `b287c58f1` (0.17.16000) via [scaspin/safe-ring](https://github.com/scaspin/safe-ring), vendored at `playgrounds/safe-ring` (B12, 2026-11-26) |
+| BoringSSL | master `a003590` (2026-11-26), history via `b6f2b407f`, for the B12 comparison |
 
 ## Contents
 
@@ -93,12 +96,22 @@ only at a page boundary; **no** = stays inside the allocation.
 | B8 | FFmpeg `ff_vp9_{put,avg}_{regular,sharp,smooth}4_h_{10,12}_neon` (12 fns) | 16-byte loads past FFmpeg's 1-pixel slack | read | edge | failing verification |
 | B9 | FFmpeg `ff_hevc_put_hevc_qpel_bi_h24_8_neon` | `src2` advances 464 B per row pair instead of 256 | read | can (dead code) | failing verification |
 | B10 | corecrypto `ccaes_arm_decrypt_key` | reads `[sp, #-16]` after popping its frame | read, red zone | no on Apple | finding (non-blocking) |
-| C1 | ISA-L `gf_vect_mul_{sse,avx,avx2_gfni}` | `len == 0` passes the alignment check | **write** 32 B | can | caller audit |
-| C2 | OpenBLAS x86-64 `?amax/?amin/?max/?min` (`amax_sse2.S`, `amax_sse.S`, `zamax_sse.S`) | negative `incx` not handled | read before `x` | can | caller audit |
-| C3 | candle `<f16 as VecOps>::vec_add` | safe API passes only `lhs.len()` | **write** past `res` | can | caller audit |
-| C4 | candle `<f16/f32 as GgmlType>::vec_dot` | length check is `debug_assert!` only | read | can | caller audit |
+| B11 | OpenSSL `asm_aescbc_sha512_hmac` (aarch64, 4.1.0) | `clen % 128 == 0 && clen >= 256` | read, 16 B past `csrc` | **yes** (edge) | failing verification |
+| B12 | ring `aes_gcm_{enc,dec}_kernel` (aarch64, ring main) | AES-128 key: round keys 11 and 12 loaded unconditionally | read, 32 B past the 176-byte round keys | no in ring's layout (guard page: **yes**) | failing verification |
+| C1 | ISA-L `gf_vect_mul_{sse,avx,avx2_gfni}` | `len == 0` passes the alignment check | **write** 32 B | **yes** (sse) | caller audit |
+| C2 | OpenBLAS x86-64 `?amax/?amin/?max/?min` (`amax_sse2.S`, `amax_sse.S`, `zamax_sse.S`) | negative `incx` not handled | read before `x` | **yes** | caller audit |
+| C3 | candle `<f16 as VecOps>::vec_add` | safe API passes only `lhs.len()` | **write** past `res` | no (fixed ≥ 0.9.x) | caller audit |
+| C4 | candle `<f16/f32 as GgmlType>::vec_dot` | length check is `debug_assert!` only | read | **yes** | caller audit |
 | C5 | FFmpeg Opus `vector_fmac_scalar` call | length may be 8 mod 16 | read/write | unclear | caller audit |
+| C6 | FFmpeg `ff_lpc_apply_welch_window_sse2` (and avx2) | small odd `len` reads `data[len]` (int32) | read, 4 B | **yes** (edge) | caller audit |
+| C7 | libjpeg-turbo `jsimd_huff_encode_one_block_sse2` (x86-64) | DC diff ≤ −32832 → negative index | read, before `jpeg_nbits_table` | **yes** (edge) | audit + asm |
 | D1–D3 | glibc / OpenSSL | CVE-2019-6488, CVE-2018-11237, CVE-2026-28386 | read/write | yes (historic) | failing verification |
+
+The crash column was updated on 2026-11-24: C1, C2, C4, B11, C6 and C7 were turned into guard-page
+harnesses that fault at the predicted instruction and address (each entry below gives the asm file,
+inputs and faulting instruction; the harnesses themselves were built ad hoc and are not yet checked in
+under `repros/`), and C3 was re-checked against the published candle crate, where the API is now
+`unsafe`. "edge" marks a read that faults only when the object ends exactly at a page boundary.
 
 ---
 
@@ -160,6 +173,11 @@ cc bugs/repros/swscale/odd_rows.c $(pkg-config --cflags --libs libswscale libavu
   correct for that contract; the contract is false for the inputs swscale produces.
 - **Fix in FFmpeg.** Set `c->dst_slice_align = 2` wherever the aarch64 init installs a 2-line
   kernel, or teach the kernel to finish an odd last row.
+- **Fixed upstream (2026-11-24).** No longer reachable on master `6e839cf`: `SET_FF_YUVX_TO_RGBX_FUNC`
+  now raises the alignment (`libswscale/aarch64/swscale_unscaled.c:151`,
+  `c->dst_slice_align = FFMAX(c->dst_slice_align, 1 << c->chrSrcVSubSample)` = 2 for NV12/NV21) and
+  installs the wrapper only for even frame height (`:147`), so the graph splitter never hands the
+  kernel an odd slice. The repro's A1 line exits 0 on master. Do not report. (Present on `ee8cbd7d`.)
 
 ### A2. `ff_rgb24toyv12_neon` reads one row past an odd-height source
 
@@ -172,6 +190,9 @@ cc bugs/repros/swscale/odd_rows.c $(pkg-config --cflags --libs libswscale libavu
 - **Fault.** `ld3 {v26.16b-v28.16b}, [x10], #48`: the second-row load, one row past the
   source. The same iteration also writes one luma row past `ydst`, but the read faults first.
 - **Annotation.** `ffmpeg-playground/src/swscale.rs:165` declares `height % 2 == 0`.
+- **Still reachable on master (2026-11-24, `6e839cf`).** The dispatch `libswscale/aarch64/rgb2rgb.c:42`
+  aligns only width and forwards height unchanged; the NEON kernel still has no odd-row tail. The repro
+  faults (SIGBUS) on master. The 2024 "odd height" fix was to the C function only.
 
 ### A3. `ff_nv24_to_yuv420p_chroma_neon` reads one row past an odd slice
 
@@ -185,6 +206,10 @@ cc bugs/repros/swscale/odd_rows.c $(pkg-config --cflags --libs libswscale libavu
   call reads row 4, which the caller never provided.
 - **Fault.** `ld2 {v2.16b, v3.16b}, [x9], #32` at the first byte of the guard page.
 - **Annotation.** `ffmpeg-playground/src/misc.rs:88-92` declares `h % 2 == 0`.
+- **Still reachable on master (2026-11-24, `6e839cf`).** The guard
+  `libswscale/aarch64/swscale_unscaled.c:206` checks only full-frame even height, not per-slice; the
+  wrapper forwards `srcSliceH` straight to the kernel, which has no odd-row tail. An odd slice via direct
+  `sws_scale` faults (SIGBUS) on master. The Dec-2024 fix was to the C function only.
 
 ### A4. aws-lc CBC reads past `in` when the length is not a multiple of 16 (aarch64)
 
@@ -382,8 +407,8 @@ cargo build --release -p bums-check
 target/release/bums-check ffmpeg-playground --features float_dsp --filter '^ff_vector_dmul_scalar_neon$' --jobs 1 --mem-gb 3
 ```
 
-None of these was turned into a crashing program. Section B was not re-run on 2026-11-12; the
-messages below are from the recorded runs in `*/asm-status.tsv`.
+Of these, B11 (2026-11-24) and B12 (2026-11-26) were turned into guard-page programs. Section B was not re-run on
+2026-11-12; the messages below are from the recorded runs in `*/asm-status.tsv`.
 
 | # | Annotation | BUMS message |
 |---|---|---|
@@ -396,6 +421,7 @@ messages below are from the recorded runs in `*/asm-status.tsv`.
 | B7 | `ffmpeg-playground/src/vvc_alf.rs:9` | `line 603 (ldr): read of 16 bytes at clip_as_ptr + 0 not provably within region of length clip_len * 2` |
 | B8 | `ffmpeg-playground/src/vp9.rs:837` (and the 11 others) | `line 90 (ld1): read of 16 bytes at src_as_ptr + … + 10 not provably within region of length src_len * 2` |
 | B9 | `ffmpeg-playground/src/hevc_mc.rs:809` | `line 926 (ld1): read of 16 bytes at src2_as_ptr + loop0_? * 464 - 464 not provably within region of length src2_len * 2` |
+| B12 | `playgrounds/safe-ring/src/aead/aes_gcm/aarch64.rs` (`aes_gcm_{enc,dec}_kernel_128`, branch `clams`) | `line 74 (ldr): read of 16 bytes at rd_keys_as_ptr + 192 not provably within region of length rd_keys_len * 4` |
 
 Notes per bug:
 
@@ -408,7 +434,13 @@ Notes per bug:
   dx = 372, rows 10/11. It surfaced only after the annotation's `dx, dy <= 102` (the upsampled
   bound) was corrected to the real `1..=1023`.
 - **B5 `sbr_hf_apply_noise`.** The decoder allows `kx + m_max == 64` with odd `m_max`, which
-  makes the 2-wide NEON loop touch `Y[64]`.
+  makes the 2-wide NEON loop write one entry past the logical `Y` row (the NEON writes `m_max + 1`
+  entries where the C reference writes exactly `m_max`). **Source re-analysis (2026-11-24):** this is a
+  real NEON-vs-C divergence, but the stray write stays *inside* the `SBRData` heap block — `Y[2][38][64][2]`
+  is immediately followed by `g_temp[42][48]` with no gap, so on the last row (`i=37`, `Ypos=1`) it lands
+  in `g_temp`, corrupting SBR smoothing state (wrong output), not past the allocation. So it is a
+  correctness/state-corruption bug, **not** a heap overflow; interior rows write a wrong-but-in-bounds,
+  never-read cell. Lower severity than first catalogued.
 - **B8 VP9.** FFmpeg intentionally allows a 1-pixel over-read on aarch64 and guards it in
   `libavcodec/vp9recon.c:318-327`. The 10/12-bit 4-wide `_h` kernels read more than that 1
   pixel, which the guard does not account for.
@@ -420,13 +452,60 @@ Notes per bug:
 - **B10 corecrypto red zone.** The read is legal under Apple's arm64 ABI (128-byte red zone)
   and not under AAPCS64. BUMS reports it as a non-blocking finding (a "bums finding in …"
   warning) rather than a failure.
+- **B11 OpenSSL `asm_aescbc_sha512_hmac` (aarch64, release 4.1.0).** In
+  `crypto/aes/asm/aes-sha512-armv8.pl` (the AES-CBC + HMAC-SHA512 encrypt-then-MAC stitch), the
+  main loop encrypts eight blocks an iteration and exits with `cmp x11, #8; b.ge`. The epilogue
+  then unconditionally runs `ld1 {v0.16b}, [x0], #16` (load plaintext) and only afterwards
+  `cbz x11` discards the block when none is left. When `clen` is a multiple of 128 and at least
+  256, no block is left, so the load reads `csrc[clen .. clen + 16)`. The value is dropped, but
+  the load faults if `csrc` ends at a page boundary. The SHA-1 and SHA-256 stitches verify.
+  `cipher_aes_cbc_hmac_sha512_etm_hw.c` passes the caller's `in` straight through, checking only
+  `len % AES_BLOCK_SIZE == 0`. **Reproduced (2026-11-24):** a guard-page harness assembling
+  `openssl-playground/asm/aarch64/aes-sha512-armv8.S` natively on arm64 and calling
+  `asm_aescbc_sha512_hmac` with `clen = 256` and `csrc` backed by exactly 256 bytes faults with
+  **SIGBUS at `csrc + 256`**, at the epilogue `ld1 {v0.16b},[x0],#16`; a `csrc` with 16 bytes of
+  slack and a smaller `clen = 128` both return cleanly, and the fault fires iff
+  `clen % 128 == 0 && clen >= 256`. Also reproduced end-to-end through the public `EVP` API
+  (`EVP_EncryptUpdate` on the default-provider cipher `AES-128-CBC-HMAC-SHA512-ETM`): SIGBUS at
+  `in + len` for `len` 256/384, clean at 128 and with slack. Annotation:
+  `openssl-playground/src/aarch64.rs:101-104` (`rejects` on `csrc.len() == clen`, `_padded` twin on
+  `csrc.len() == clen + 16`). **Already fixed upstream** by OpenSSL PR #33893 (open, targets
+  master/4.0/4.1, no CVE) — do not re-report; see `reports/openssl-asm_aescbc_sha512_hmac-overread.md`.
+- **B12 ring AES-128-GCM kernels (aarch64, ring main).** ring's `aesv8-gcm-armv8.pl:355,360`
+  (the BoringSSL AES-GCM kernel as of 2022-12) loads `rk12` from `[key, #192]` and `rk11` from
+  `[key, #176]` in the prologue of both `aes_gcm_enc_kernel` and `aes_gcm_dec_kernel`, before the
+  `cmp rounds, #12; b.lt` that sends AES-128 to `.L{enc,dec}_finish_first_blocks`; the registers are
+  only consumed on the AES-192/256 side, so for AES-128 the values are dead but the loads still run.
+  Since ring `ee825690e`/`e3d27c8df` (2025-07) the aarch64 hardware key is
+  `enum Key { Aes128([[u32; 4]; 11]), Aes256([[u32; 4]; 15]) }` and the kernel gets
+  `rd_keys.as_ptr()` of the exact 176-byte AES-128 schedule, so the two loads read bytes 176..208,
+  32 B past the object. BUMS found it when the fork wrapped the kernel with the exact contract
+  (`rd_keys.len() == 44`, `rounds == 10`); the AES-256 twins verify. **Reproduced (2026-11-26):** a
+  guard-page harness (`sh bugs/repros/ring/run.sh`) linking ring's own `aesv8-gcm-armv8-ios64.o` faults with SIGSEGV at
+  `key + 192` for both kernels when 176 or 192 key bytes precede the guard page and returns cleanly
+  with 208. **In ring it does not fault:** with rustc 1.93, `aes::hw::Key` is 244 bytes (sized for
+  the AES-256 variant), the AES-128 keys sit at enum bytes 4..180 and the read covers 4..212; in
+  `aes_gcm::Combo` the GHASH table is laid out first. So it is a read outside the `[RdKey; 11]` the
+  pointer was derived from (undefined behaviour under Rust's provenance rules), contained only by the
+  unspecified `repr(Rust)` enum layout; the loaded bytes are the variant's uninitialized tail and
+  never leave `q29`/`q30`. **Upstream:** not a bug in BoringSSL, aws-lc or OpenSSL, which always pass
+  the 244-byte `AES_KEY`. BoringSSL carried the same unconditional loads from `c6e378076` (2022-12)
+  until `b6f2b407f` (2026-01-27, "AES-GCM: optimize ARMv8 kernel and add EOR3 support"), a
+  performance rewrite that moved them behind the AES-128 and AES-192 branches; aws-lc still has them.
+  OpenSSL never had the pattern (per-key-size kernels), and its four AES-128 GCM kernels, including
+  the unroll8/EOR3 ones, verify with an exact 176-byte key. The bug is ring's combination of the
+  pre-2026 perlasm with exact-size AES-128 keys; picking up `b6f2b407f` or padding the AES-128
+  schedule to 13 round keys removes it. The fork keeps the exact contract as `rejects` and calls the
+  AES-128 kernels in an `unsafe` block.
 
 ---
 
 ## C. Found by auditing annotation clauses against callers
 
 In each of these the verified contract excludes an input that a public API accepts. The
-findings come from reading the source and the assembly; none was turned into a crashing program.
+findings come from reading the source and the assembly. C1, C2, C4, C6 and C7 were turned into
+guard-page repros on 2026-11-24 (noted inline); C3 was re-checked against the published crate and
+no longer reproduces; C5 is still a static-only concern.
 
 ### C1. ISA-L `gf_vect_mul` with `len == 0` writes 32 bytes (x86-64)
 
@@ -439,12 +518,11 @@ findings come from reading the source and the assembly; none was turned into a c
   (`include/gf_vect_mul.h`), and 0 is aligned. The C version `gf_vect_mul_base` does nothing for
   0 (`erasure_code/ec_base.c:350-358`). No ISA-L-internal caller passes 0.
 - **Annotation.** `compression-playground/src/erasure_code.rs:940-948` declares `len >= 16`.
-- **Repro sketch (x86-64 with ISA-L installed; not run).**
-  ```c
-  unsigned char tbl[32], *src = guarded(0), *dst = guarded(0);
-  gf_vect_mul_init(2, tbl);
-  gf_vect_mul(0, tbl, src, dst);   /* writes 32 bytes into the guard page */
-  ```
+- **Reproduced (2026-11-24).** Assembling `compression-playground/asm/gf_vect_mul_sse-x86_64.S`
+  (the SSE variant) and calling `gf_vect_mul_sse(0, gftbl, src, dest)` with `dest` at a guard page
+  **faults (SIGBUS)** on the do-while body's first `movntdq %xmm2, (%rcx)` — a 32-byte write before
+  the count is tested. Built `clang -arch x86_64`, run under `arch -x86_64` (Rosetta runs SSE; the
+  AVX and AVX2-GFNI twins share the do-while shape but need real AVX hardware to run).
 
 ### C2. OpenBLAS `?amax`/`?amin`/`?max`/`?min` read before `x` for negative `incx` (x86-64)
 
@@ -455,30 +533,42 @@ findings come from reading the source and the assembly; none was turned into a c
   applies to `amax_sse.S` and `zamax_sse.S`. The aarch64 kernels return 0 for this call.
 - **Trigger.** `damax_(&n, x, &(-1))` reads `n - 1` elements before `x`; also `cblas_damax`.
 - **Annotation.** `openblas-playground/src/lib.rs:13-14` declares `inc_x >= 1`.
-- **Repro sketch (x86-64 OpenBLAS; not run).**
-  ```c
-  blasint n = 1 << 20, inc = -1;
-  double *x = guarded_after(n * sizeof(double));
-  damax_(&n, x + 0, &inc);   /* walks down from x into memory before the buffer */
-  ```
+- **Reproduced (2026-11-24).** Assembling `openblas-playground/asm/damax_k-x86_64.S` and calling
+  the kernel `damax_k(64, x, -1)` with `x` at the start of a mapped page and a guard page below it
+  **faults (SIGBUS) at `&x[-1]`**, on the strided-path `movsd (%rsi), %xmm4` after
+  `leaq (,%rdx,8),%rdx` makes the step `-8`; the `inc_x == +1` control returns the correct max and
+  exits cleanly. The kernel never takes an absolute value and `interface/max.c` never moves `x` to
+  the far end. Built `clang -arch x86_64`, run under `arch -x86_64` (SSE2).
 
-### C3. candle `<f16 as VecOps>::vec_add` writes past `res` from safe Rust
+### C3. candle `<f16 as VecOps>::vec_add` writes past `res` from safe Rust — fixed in released crates
 
-- **Where.** `candle-core/src/cpu/kernels.rs:134-136` passes only `lhs.len()` to
-  `vec_add_f16`. The module is public (`candle-core/src/cpu/mod.rs:5`) and the method is safe.
-  bf16 `vec_add`, `vec_mul` and `scalar_add` have the same pattern but are not annotated.
-- **Trigger.** `f16::vec_add(&[f16::ZERO; 64], &[], &mut [])` reads past `rhs` and writes past
-  `res`. That is undefined behaviour reachable from safe code. No candle-internal caller does
-  it.
+- **Where (as audited).** On candle `main cfcbd71`, `candle-core/src/cpu/kernels.rs:134-136`
+  passed only `lhs.len()` to `vec_add_f16`; the module is public (`candle-core/src/cpu/mod.rs:5`)
+  and the method was safe. bf16 `vec_add`, `vec_mul` and `scalar_add` had the same pattern.
+- **Trigger (as audited).** `f16::vec_add(&[f16::ZERO; 64], &[], &mut [])` reads past `rhs` and
+  writes past `res` — undefined behaviour reachable from safe code. No candle-internal caller did it.
+- **Not reproducible on the published crate (2026-11-24).** On `candle-core 0.9.2` from crates.io,
+  the `VecOps` methods are `unsafe fn` carrying `# Safety` contracts ("The length of `lhs` and `rhs`
+  have to be at least `len`"), so the OOB is no longer reachable from safe code. Released versions
+  are already hardened; report this only against the unpublished `main` snapshot, if at all.
 - **Annotation.** `candle-playground/src/lib.rs:15` declares
   `lhs.len() == rhs.len(), lhs.len() == res.len()`.
 
 ### C4. candle `vec_dot` length check is debug-only
 
-- **Where.** `candle-core/src/quantized/k_quants.rs:2724-2725` checks `xs.len() >= n` and
-  `ys.len() >= n` with `debug_assert!`, which compiles away in release builds.
-- **Trigger.** `<f16 as GgmlType>::vec_dot(1 << 20, &[], &[])` reads out of bounds in release.
+- **Where.** `<f32/f16 as GgmlType>::vec_dot(n, xs, ys)` is a **safe** trait method. Its only
+  bounds checks are `debug_assert!(xs.len() >= n)` / `debug_assert!(ys.len() >= n)` (in
+  `vec_dot_unopt`, which `vec_dot` falls back to), and `debug_assert!` compiles away in release
+  builds; it then calls `vec_dot_f32(xs.as_ptr(), ys.as_ptr(), &mut res, n)`, which reads `n`
+  elements regardless of slice length. (On candle `main` the check was at
+  `candle-core/src/quantized/k_quants.rs:2724-2725`; the same shape is in published 0.9.2 at the
+  `impl GgmlType for f32`/`f16` blocks.)
+- **Trigger.** `<f32 as GgmlType>::vec_dot(1 << 20, &[], &[])` reads out of bounds in release.
   The internal matmul passes correct lengths.
+- **Reproduced (2026-11-24).** A release binary depending on `candle-core = "0.9"` from crates.io
+  that calls the safe `<f32 as GgmlType>::vec_dot(1 << 20, &[], &[])` with the empty slices backed
+  at a guard page **faults (SIGBUS)**. This reproduces on the current published crate, not only
+  `main`. (Use `profile.release` with `debug-assertions = false`, i.e. a normal release build.)
 - **Annotation.** `candle-playground/src/lib.rs:18` declares `n <= xs.len(), n <= ys.len()`.
 
 ### C5. FFmpeg Opus `vector_fmac_scalar` length (unclear)
@@ -488,6 +578,60 @@ The Opus hybrid path calls `fdsp->vector_fmac_scalar` with lengths that come out
 (`dec.c:273`), but the NEON loop is `subs #16; b.ne`. A length that is 8 mod 16 would loop
 about 2^28 times, reading and writing out of bounds. Whether the resampler can produce such a
 length is not established; this needs a dynamic test.
+
+### C6. FFmpeg `ff_lpc_apply_welch_window_sse2` reads one element past `data` for small odd lengths (x86-64)
+
+- **Where.** `libavcodec/x86/lpc.asm`, `ff_lpc_apply_welch_window_sse2`. The small-length scalar
+  tail (`len` 3, 5, 7) walks the input symmetrically from both ends. The real upstream signature is
+  `ff_lpc_apply_welch_window(const int32_t *data, ptrdiff_t len, double *w)` — the SSE2 code reads
+  **int32 input** via `cvtdq2pd`. At the final odd-tail step the 8-byte `cvtdq2pd (%rdi,%r8), %xmm4`
+  load pulls `data[len-1]` and `data[len]`, i.e. one int32 (4 bytes) past a `len * 4`-byte array.
+- **Trigger.** `len` ∈ {3, 5, 7} (odd, in the scalar range). Larger odd lengths (e.g. 9) take the
+  vectorised path and do not over-read. The AVX2 variant has the same shape over a wider range.
+- **Reachable from.** FLAC and ALAC LPC call this. All in-tree callers currently pass buffers whose
+  `data[len]` is still inside the same allocation, so it is latent, but the kernel's contract does
+  not require that slack.
+- **Reproduced (2026-11-24).** Assembling `bugs/asm-cves/ffmpeg-lpc/lpc.upstream.S` and calling it
+  with an int32 `data` of exactly `len` elements ending at a guard page **faults (SIGBUS) at
+  `&data[len]`** for `len` 3/5/7, on `cvtdq2pd (%rdi,%r8), %xmm4`; even `len = 8` and odd `len = 9`
+  exit cleanly. Built `clang -arch x86_64`, run under `arch -x86_64` (SSE2). (Note: a `double`-typed
+  `data` buffer would not fault here — the element type is int32; this corrects the earlier binding's
+  `double*` wording.)
+
+### C7. libjpeg-turbo `jsimd_huff_encode_one_block_sse2` negative index into `jpeg_nbits_table` (x86-64)
+
+- **Where.** `simd/x86_64/jchuff-sse2.asm` (checked as
+  `libjpeg-turbo-playground/asm/jchuff-sse2-x86_64.S`, line 6224). The DC-coefficient path computes
+  `temp = block[0] - last_dc_val`, folds it to `temp2 = temp` (≥0) or `temp - 1` (<0) — **not** an
+  absolute value — sign-extends it, and loads `movzbq (%rsi, %rdx), %rcx` where `%rsi` is
+  `jpeg_nbits_table` and `%rdx` is the signed `temp2`. There is no clamp, mask, `abs` or range check
+  before the load. The scalar C path (`src/jchuff.c`) instead indexes by magnitude and additionally
+  checks `nbits > max_coef_bits + 1` → `JERR_BAD_DCT_COEF`; the SIMD path has neither.
+- **Layout.** In the real object `jpeg_nbits_table` is preceded by 32832 bytes (`jpeg_mask_bits`
+  plus a 32768-byte negative-index mirror), so small negative diffs are intentionally in-object. The
+  out-of-bounds read (before the object) begins at index ≤ −32833, i.e. a DC difference ≤ −32832.
+  Witness: `block[0] = -32768` (min `i16`) with `last_dc_val = 64`.
+- **Reachable from.** The SIMD DC encoder; a DC difference beyond the ±32767 range is reachable by
+  feeding `jpegtran` a malformed JPEG. Confirmed present upstream at commit `3ef3367`.
+- **Confirmed (2026-11-24).** Static trace of the `.S` and cross-check against upstream establish the
+  unbounded signed index with no check. A guard-page repro (the function with its table relocated so
+  `jpeg_nbits_table` starts at a page boundary and the 32832-byte lead sits above a `PROT_NONE` page)
+  **faults (SIGBUS) at `jpeg_nbits_table − 32833`**, the exact `movzbq` DC load, for the witness
+  above; an index of −32769 (in the mirror) does not fault. This is a confirmed OOB read; no malicious
+  JPEG or exploit was produced.
+- **Reachability (2026-11-24, source analysis; distinct from CVE-2021-37972).** CVE-2021-37972
+  (issue #543, fix `2849d86`) was the **positive** direction — a too-large index past the table — fixed
+  by padding the table to 65536 entries on the positive side only. C7 is the **negative** mirror, still
+  present on `main`. `JCOEF` is `short`; the decoders (`src/jdhuff.c`, `src/jdphuff.c`) accept DC category
+  up to 15 and store `(JCOEF)s` with no range validation (`jchuff.h` notes "it is possible to inject a
+  coefficient value of −32768 into the encoder"); `jpegtran` transcoding (`src/jctrans.c`) feeds those raw
+  coefficients to the encoder with no forward-DCT re-derivation. So `temp = block[0] − last_dc_val` can be
+  `≤ −32832` (e.g. `−32768 − 64`). The **C** encoder (`src/jchuff.c`) folds to the magnitude, looks up a
+  non-negative index, then `if (nbits > max_coef_bits + 1) ERREXIT(JERR_BAD_DCT_COEF)` — safe; `jchuff.c`
+  does no check before dispatching to the **SIMD** routine, whose signed-index lookup precedes any check.
+  Severity caveat: reliable OOB read (CWE-125), caught by ASan and the guard-page harness; a wild crash
+  needs the table object near an unmapped boundary. **Reportable to libjpeg-turbo** as the negative-
+  direction analog the `2849d86` fix did not cover; not yet filed.
 
 ---
 
@@ -518,7 +662,12 @@ code check guarantees. Details are in `contract-audit/`.
   [A4](#a4-aws-lc-cbc-reads-past-in-when-the-length-is-not-a-multiple-of-16-aarch64).
 - **ISA-L `pq_gen_neon` / `pq_check_neon`** do not check `len % 16` or `vects > 3`; the x86
   versions return an error. On arm64, `len = 8` overflows P and Q by 8 B, and `vects <= 2` wraps
-  the vector count and loads pointers from about 32 GiB past the array.
+  the vector count and loads pointers from about 32 GiB past the array. **Reproduced (2026-11-25):**
+  `pq_gen_neon(3, 8, {src, P, Q})` with Q placed 8 bytes before a guard page **faults (SIGBUS) at
+  `Q + 8`** on the `str q1, [x4], #0x10` tail store — an 8-byte heap write overflow; `len = 16`
+  (control) and `len = 136` behave as predicted (survive / fault). Harness:
+  `repros/isa-l/pq_gen_neon_overflow.c`; write-up: `reports/isa-l-pq_gen_neon-missing-validation.md`.
+  The `vects <= 2` wild-pointer case remains analysis-only.
 - **ISA-L 32-bit arguments read as 64-bit registers.** `crc32_iscsi(…, int len, …)` and others
   pass `int` lengths straight to kernels that use the full register. A negative `len` reads
   about 4 GiB.
@@ -603,6 +752,20 @@ code check guarantees. Details are in `contract-audit/`.
 | `repros/aws-lc/minimal_openssl.c` | same crash through OpenSSL's `EVP_Cipher` (shared `aesv8-armx` assembly) |
 | `repros/aws-lc/sha256_transformblocks_zero.c` | A5: `SHA256_TransformBlocks(.., 0)` runs off the end |
 | `repros/aws-lc-rs/` | Rust crate: aws-lc-rs 1.19.0 safe API rejects A4's inputs; raw `aws-lc-sys` faults |
+| `repros/ring/run.sh` | builds the vendored ring fork and runs B12 against both AES-GCM kernels at 176/192/208 readable key bytes |
+| `repros/ring/aes128_gcm_guard.c` | guard-page harness for B12, linked against ring's own `aesv8-gcm-armv8-ios64.o` |
+| `repros/isa-l/pq_gen_neon_overflow.c` | guard-page harness for W2/`pq_gen_neon` `len % 16` write overflow (SIGBUS at `Q + 8`) |
+| `reports/ffmpeg-swscale-A2-A3-FOR-FILING.md` | file-ready FFmpeg report for A2 + A3 (AArch64, reachable on master) |
+| `reports/ffmpeg-swscale-neon-even-height.md` | background A1–A3 write-up (A1 fixed on master; superseded for filing) |
+| `reports/ffmpeg-lpc-welch-window-sse2-overread.md` | C6: latent one-int32 over-read in the SSE2/AVX2 LPC Welch window |
+| `reports/openssl-asm_aescbc_sha512_hmac-overread.md` | B11 analysis record — already fixed upstream (PR #33893), do not submit |
+| `reports/aws-lc-aes_cbc-nonblock-length-overread.md` | A4: CBC non-block length over-read/write (aws-lc + OpenSSL) |
+| `reports/aws-lc-sha256_transformblocks-zero-blocks.md` | A5: `SHA256_TransformBlocks(.., 0)` unbounded read |
+| `reports/openblas-amax-negative-incx-overread.md` | C2: `?amax`/`?amin`/`?max`/`?min` read before `x` for negative `incx` |
+| `reports/isa-l-gf_vect_mul-zero-len-write.md` | C1: `gf_vect_mul(len = 0)` 32-byte write (x86-64) |
+| `reports/isa-l-pq_gen_neon-missing-validation.md` | W2: `pq_gen_neon`/`pq_check_neon` skip the x86 validation (AArch64) |
+| `reports/candle-ggmltype-vec_dot-debug-assert.md` | C4: safe `GgmlType::vec_dot` bounds check is `debug_assert!` only |
+| `reports/libjpeg-turbo-jchuff-sse2-nbits-negative.md` | C7: negative DC index before `jpeg_nbits_table` (x86-64) |
 | `contract-audit/*.md` | per-area audit of every annotation clause against callers (FFmpeg video, FFmpeg other, rav1d, compression, crypto/BLAS), with file:line citations |
 | `contract-audit/method.md` | the instructions the audit followed |
 | `asm-cves/` | assembly for the CVEs in section D, and `prepare.py` |
