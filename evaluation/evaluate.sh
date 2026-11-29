@@ -3,7 +3,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
-check=$root/target/release/bums-check
+check=${BUMS_CHECK:-$root/target/release/bums-check}
 
 stages="prepare tests sweep overhead report"
 out=""
@@ -216,7 +216,7 @@ run_suite() {
 }
 
 sweep() {
-  (cd "$root" && cargo build --release -p bums-check)
+  [[ -n ${BUMS_CHECK:-} ]] || (cd "$root" && cargo build --release -p bums-check)
   echo "counting annotated functions in every suite"
   count_checks
   mkdir -p "$out/progress" "$out/logs"

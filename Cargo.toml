@@ -16,7 +16,8 @@ members = [
   "playgrounds/blake3-secp256k1-playground",
   "playgrounds/secsep-playground",
   "playgrounds/openssl-playground",
-  "playgrounds/libjpeg-turbo-playground"
+  "playgrounds/libjpeg-turbo-playground",
+  "playgrounds/ring-playground"
 ]
 exclude = ["scrape-asm"]
 resolver = "2"
