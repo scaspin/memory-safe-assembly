@@ -78,3 +78,46 @@ fn pushes_below_the_red_zone_stay_inside_the_frame() {
     ];
     assert_eq!(analyze(&program), Ok(()));
 }
+
+fn through_a_realigned_frame_copy(body: &[&str]) -> Result<(), String> {
+    let mut program = vec![
+        "start:",
+        "pushq %rbp",
+        "pushq %rbx",
+        "subq $0x140,%rsp",
+        "leaq 0x20(%rsp),%rbp",
+        "andq $-0x20,%rbp",
+        "vmovdqa %ymm8,0x80(%rbp)",
+    ];
+    program.extend_from_slice(body);
+    program.extend_from_slice(&[
+        "addq $0x140,%rsp",
+        "popq %rbx",
+        "popq %rbp",
+        "retq",
+        "L_lost:",
+        "movq %rdi,-8388616(%rsp)",
+        "retq",
+    ]);
+    analyze(&program)
+}
+
+#[test]
+fn a_slot_of_a_realigned_frame_copy_keeps_its_value() {
+    let round_trip = [
+        "movq %rdi,0x80(%rbp)",
+        "movq 0x80(%rbp),%rax",
+        "cmpq %rdi,%rax",
+        "jne L_lost",
+    ];
+    assert_eq!(through_a_realigned_frame_copy(&round_trip), Ok(()));
+}
+
+#[test]
+fn a_realigned_frame_copy_cannot_reach_past_the_return_address() {
+    assert_eq!(
+        through_a_realigned_frame_copy(&["movq %rdi,0x100(%rbp)"]),
+        Ok(())
+    );
+    assert_outside_the_frame(through_a_realigned_frame_copy(&["movq %rdi,0x150(%rbp)"]));
+}

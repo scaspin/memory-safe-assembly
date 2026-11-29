@@ -899,7 +899,8 @@ impl X86_64 {
                             _ => r,
                         };
                         if m == "and"
-                            && ops[1] == Operand::Register(gpr(RSP, 8))
+                            && matches!(ops[1], Operand::Register(Register::Gpr { width: 8, .. }))
+                            && dst.kind == RegisterKind::RegisterBase
                             && dst.base == Some(abstract_of(STACK))
                             && src.kind == RegisterKind::Immediate
                             && let Some(alignment) = alignment_mask(src.offset)

@@ -932,3 +932,78 @@ fn a_lookahead_parked_too_late_is_caught() {
         16,
     ));
 }
+
+fn concrete_nested_sweep(outer: i64, inner: i64) -> Vec<String> {
+    lines(&[
+        "start:",
+        &format!("movq ${outer},%r8"),
+        "L$outer:",
+        &format!("movq ${},%rcx", -inner),
+        "L$inner:",
+        &format!("movq {}(%rdi,%rcx,8),%rax", 8 * 30),
+        "incq %rcx",
+        "jne L$inner",
+        "decq %r8",
+        "jne L$outer",
+        "ret",
+    ])
+}
+
+#[test]
+fn a_concrete_inner_loop_repeated_past_the_jump_cap_is_proved_safe() {
+    assert_eq!(
+        analyze_with(concrete_nested_sweep(40, 30), length_is(240)),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_concrete_inner_loop_repeated_past_the_jump_cap_still_catches_an_over_read() {
+    assert_out_of_bounds(
+        analyze_with(concrete_nested_sweep(40, 31), length_is(240)),
+        -8,
+    );
+}
+
+fn triangular_sweep(read: &str) -> Vec<String> {
+    lines(&[
+        "start:",
+        "leaq (%rdi,%rsi,1),%r9",
+        "L$outer:",
+        "movq %rdi,%rcx",
+        "L$inner:",
+        read,
+        "addq $8,%rcx",
+        "cmpq %r9,%rcx",
+        "jb L$inner",
+        "addq $64,%rdi",
+        "cmpq %r9,%rdi",
+        "jb L$outer",
+        "ret",
+    ])
+}
+
+fn analyze_bounded_rows(program: Vec<String>) -> Result<(), String> {
+    let mut engine = engine_for(program, RegionType::READ);
+    engine.add_invariant(multiple_of(64));
+    engine.add_invariant(at_least(64));
+    engine.add_invariant(AbstractComparison::new(
+        "<=",
+        abstract_of("length"),
+        AbstractExpression::Immediate(512),
+    ));
+    engine.start("start").map_err(|e| e.to_string())
+}
+
+#[test]
+fn a_bounded_outer_loop_around_a_summarized_inner_loop_is_proved_safe() {
+    assert_eq!(
+        analyze_bounded_rows(triangular_sweep("movq (%rcx),%rax")),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_bounded_outer_loop_around_a_summarized_inner_loop_catches_an_over_read() {
+    assert_rejected_access(analyze_bounded_rows(triangular_sweep("movq 8(%rcx),%rax")));
+}

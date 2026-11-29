@@ -133,6 +133,12 @@ impl X86_64 {
         let shown = format_address(&base_expr, address.offset);
         let mut selects = self.select_assumptions(&base_expr);
         selects.extend(self.select_assumptions(&width));
+        if self.is_stack_alias(&name)
+            && self.stack_access_within_quickly(&base_expr, offset, &width, &selects)
+        {
+            log::info!("{ty} at {shown} proved in bounds");
+            return Ok(name);
+        }
         let with = |extra: &ast::Bool| {
             let mut all = selects.clone();
             all.push(extra.clone());
@@ -167,6 +173,73 @@ impl X86_64 {
                 ))
             }
         }
+    }
+
+    fn stack_access_within_quickly(
+        &self,
+        base: &AbstractExpression,
+        offset: i64,
+        width: &AbstractExpression,
+        selects: &[ast::Bool],
+    ) -> bool {
+        const MOST_SLICED_FACTS: usize = 400;
+        const SLICE_UNITS: u32 = 2_000_000;
+        let stack_pointer = &self.registers[RSP];
+        if stack_pointer.kind != RegisterKind::RegisterBase {
+            return false;
+        }
+        let first = generate_expression("+", base.clone(), AbstractExpression::Immediate(offset));
+        let last = generate_expression(
+            "-",
+            generate_expression("+", first.clone(), width.clone()),
+            AbstractExpression::Immediate(1),
+        );
+        let lowest = generate_expression(
+            "-",
+            stack_pointer.expression(),
+            AbstractExpression::Immediate(SYSV_RED_ZONE),
+        );
+        let highest = generate_expression(
+            "+",
+            AbstractExpression::Abstract(STACK.to_string()),
+            AbstractExpression::Immediate(self.stack_top),
+        );
+        let reduced = |e: AbstractExpression| {
+            let spelled = self.frames_spelled_out(e);
+            crate::widening::Affine::of(&spelled).map_or(spelled, |affine| affine.to_expression())
+        };
+        let below = reduced(generate_expression("-", first, lowest));
+        let past = reduced(generate_expression("-", last, highest));
+        let refuted = |difference: AbstractExpression, op: &str| {
+            comparison_to_ast(AbstractComparison::new(
+                op,
+                difference,
+                AbstractExpression::Immediate(0),
+            ))
+            .is_some_and(|bad| {
+                refuted_in_slice(&self.solver, &bad, selects, MOST_SLICED_FACTS, SLICE_UNITS)
+            })
+        };
+        refuted(below, "<") && refuted(past, ">=")
+    }
+
+    fn frames_spelled_out(&self, expression: AbstractExpression) -> AbstractExpression {
+        const DEEPEST_FRAME_CHAIN: usize = 8;
+        let mut spelled = expression;
+        for _ in 0..DEEPEST_FRAME_CHAIN {
+            let frames: Vec<String> = spelled
+                .get_abstracts()
+                .into_iter()
+                .filter(|name| self.frame_positions.contains_key(name))
+                .collect();
+            if frames.is_empty() {
+                break;
+            }
+            for frame in frames {
+                spelled = substitute(&spelled, &frame, &self.frame_positions[&frame]);
+            }
+        }
+        spelled
     }
 
     fn note_access(&mut self, kind: RegionType, address: &RegisterValue) {
@@ -639,6 +712,7 @@ impl X86_64 {
             MemorySafeRegion::new(abstract_of("MAX"), RegionType::RW),
         );
         self.stack_frames.insert(frame.clone());
+        self.frame_positions.insert(frame.clone(), base.clone());
         self.offset_frames.insert(key, frame.clone());
         log::info!("stack cells at {base} are tracked as {frame}");
         Some(frame)
@@ -674,6 +748,8 @@ impl X86_64 {
             MemorySafeRegion::new(abstract_of("MAX"), RegionType::RW),
         );
         self.stack_frames.insert(frame.clone());
+        self.frame_positions
+            .insert(frame.clone(), value.expression());
         log::info!("the stack pointer moves to {position}, tracked as {frame}");
         RegisterValue::new(
             RegisterKind::RegisterBase,

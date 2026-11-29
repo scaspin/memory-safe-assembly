@@ -1306,7 +1306,9 @@ impl<M: Machine> Engine<M> {
                                 } else {
                                     n
                                 };
-                                Self::note_unconditional_jump(unconditional_visits, repeated)?;
+                                if !matches!(instruction.flow(), Flow::Branch(_)) {
+                                    Self::note_unconditional_jump(unconditional_visits, repeated)?;
+                                }
                                 Ok(Step::Continue(n))
                             }
                             None => {

@@ -599,7 +599,16 @@ impl<M: Machine> Engine<M> {
             .is_some_and(|last| last.point.condition != *expression);
         progresses
             && 1 + visits.count() >= DECIDED_REPEATS_BEFORE_SUMMARY
-            && self.bounded_guard(pc).is_none()
+            && (self.bounded_guard(pc).is_none()
+                || self.last_iteration_summarized_an_inner_loop(pc))
+    }
+
+    fn last_iteration_summarized_an_inner_loop(&self, pc: usize) -> bool {
+        self.jump_history
+            .iter()
+            .rev()
+            .take_while(|record| record.point.pc != pc)
+            .any(|record| record.resolved)
     }
 
     pub(super) fn costly_concrete_latch(
@@ -3742,9 +3751,6 @@ impl<M: Machine> Engine<M> {
             let cell_width = stack.width_at(cell.offset).unwrap_or(WIDEST_STORED_VALUE);
             let cell_end = ast::Int::add(&[&cell_start, &ast::Int::from_i64(cell_width)]);
             let may_overlap = writes.iter().any(|(base, offset, width)| {
-                if !is_translatable(base) {
-                    return true;
-                }
                 let Some(base) = expression_to_ast(base.clone()) else {
                     return true;
                 };

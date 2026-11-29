@@ -896,6 +896,53 @@ fn a_symbolic_stack_slot_forgets_a_pointer_that_a_later_store_may_overwrite() {
     );
 }
 
+fn access_in_an_aligned_frame(access: &str) -> Result<(), String> {
+    let _ = env_logger::builder().is_test(true).try_init();
+    let program = [
+        "start:",
+        "movq %rsp,%rax",
+        "negq %rdi",
+        "leaq -64(%rsp,%rdi,8),%r10",
+        "negq %rdi",
+        "andq $-64,%r10",
+        "movq %r10,%rsp",
+        access,
+        "movq %rax,%rsp",
+        "retq",
+    ];
+    let mut engine = bums::x86::engine::ExecutionEngine::new(
+        program.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+    );
+    engine.add_abstract_from(0, "n");
+    engine.add_invariant(AbstractComparison::new(
+        ">=",
+        abstract_of("n"),
+        AbstractExpression::Immediate(1),
+    ));
+    engine.add_invariant(AbstractComparison::new(
+        "<=",
+        abstract_of("n"),
+        AbstractExpression::Immediate(16),
+    ));
+    engine.start("start").map_err(|e| e.to_string())
+}
+
+#[test]
+fn an_aligned_frame_still_bounds_its_accesses() {
+    assert_eq!(
+        access_in_an_aligned_frame("movq (%rsp,%rdi,8),%rdx"),
+        Ok(())
+    );
+    assert!(
+        access_in_an_aligned_frame("movq 128(%rsp,%rdi,8),%rdx").is_err(),
+        "the frame is at most 127 bytes below entry plus 8n, so 128 + 8n can pass the return address"
+    );
+    assert!(
+        access_in_an_aligned_frame("movq -136(%rsp),%rdx").is_err(),
+        "-136 is below the red zone"
+    );
+}
+
 #[test]
 fn a_narrowing_conversion_reads_its_whole_memory_source() {
     for line in [

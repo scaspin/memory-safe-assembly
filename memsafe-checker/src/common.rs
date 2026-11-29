@@ -226,6 +226,53 @@ fn mentions_constant(term: &ast::Dynamic, name: &str) -> bool {
             .any(|child| mentions_constant(child, name))
 }
 
+pub fn refuted_in_slice(
+    solver: &Solver,
+    bad: &ast::Bool,
+    definitions: &[ast::Bool],
+    most_facts: usize,
+    units: u32,
+) -> bool {
+    let constants_of = |term: &ast::Bool| {
+        let mut found = BTreeSet::new();
+        uninterpreted_constants(&ast::Dynamic::from_ast(term), &mut found);
+        found
+    };
+    let mut reached = constants_of(bad);
+    let facts: Vec<(ast::Bool, BTreeSet<String>)> = solver
+        .get_assertions()
+        .into_iter()
+        .chain(definitions.iter().cloned())
+        .map(|fact| {
+            let constants = constants_of(&fact);
+            (fact, constants)
+        })
+        .collect();
+    let mut chosen = vec![false; facts.len()];
+    let mut grew = true;
+    while grew {
+        grew = false;
+        for (i, (_, constants)) in facts.iter().enumerate() {
+            if !chosen[i] && !constants.is_disjoint(&reached) {
+                chosen[i] = true;
+                reached.extend(constants.iter().cloned());
+                grew = true;
+            }
+        }
+        if chosen.iter().filter(|kept| **kept).count() > most_facts {
+            return false;
+        }
+    }
+    let fresh = ArithmeticEngine::Default.solver();
+    for ((fact, _), kept) in facts.iter().zip(&chosen) {
+        if *kept {
+            fresh.assert(fact);
+        }
+    }
+    fresh.assert(bad);
+    unsat_within(&fresh, units, &|| fresh.check())
+}
+
 pub fn uninterpreted_constants(term: &ast::Dynamic, found: &mut BTreeSet<String>) {
     if term.is_const() {
         if term.kind() == AstKind::App && term.decl().kind() == DeclKind::Uninterpreted {
