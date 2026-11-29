@@ -2358,10 +2358,20 @@ impl<M: Machine> Engine<M> {
             return Decision::Explore;
         };
         let defined = self.select_definitions_in(expression);
+        const MOST_SLICED_FACTS: usize = 400;
+        const SLICE_UNITS: u32 = 2_000_000;
         let under = |c: ast::Bool| {
+            let solver = self.computer.solver();
             let mut assuming = defined.clone();
-            assuming.push(c);
-            check_branch(self.computer.solver(), &assuming)
+            assuming.push(c.clone());
+            match check_quickly(solver, &assuming) {
+                SatResult::Unknown => {}
+                decided => return decided,
+            }
+            if refuted_in_slice(solver, &c, &defined, MOST_SLICED_FACTS, SLICE_UNITS) {
+                return SatResult::Unsat;
+            }
+            check_branch(solver, &assuming)
         };
         match (under(holds), under(fails)) {
             (SatResult::Unsat, SatResult::Unsat) => Decision::Unreachable,

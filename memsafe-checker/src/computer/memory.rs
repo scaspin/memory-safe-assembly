@@ -73,30 +73,32 @@ fn solver_holding(facts: &[ast::Bool]) -> Solver {
     solver
 }
 
-impl ARMCORTEXA {
-    fn defer_path_check(
-        &self,
+impl PendingPathChecks {
+    pub(crate) fn defer(
+        pending: &std::cell::RefCell<Self>,
+        solver: &Solver,
         selects: Vec<ast::Bool>,
+        line: usize,
         access: String,
-    ) -> Result<(), MemorySafetyError> {
-        let facts = self.solver.get_assertions();
-        if !extends(&facts, &self.pending_path_checks.borrow().trail) {
-            self.settle_path_checks()?;
+    ) -> Result<(), String> {
+        let facts = solver.get_assertions();
+        if !extends(&facts, &pending.borrow().trail) {
+            Self::settle(pending)?;
         }
-        let mut pending = self.pending_path_checks.borrow_mut();
+        let mut pending = pending.borrow_mut();
         let known_facts = facts.len();
         pending.trail = facts;
         pending.accesses.push(PendingAccess {
             known_facts,
             selects,
-            line: self.current_line,
+            line,
             access,
         });
         Ok(())
     }
 
-    pub fn settle_path_checks(&self) -> Result<(), MemorySafetyError> {
-        let pending = self.pending_path_checks.take();
+    pub(crate) fn settle(pending: &std::cell::RefCell<Self>) -> Result<(), String> {
+        let pending = pending.take();
         if pending.accesses.is_empty() {
             return Ok(());
         }
@@ -106,11 +108,7 @@ impl ARMCORTEXA {
                 every_select.push(select.clone());
             }
         }
-        let whole_path = if extends(&self.solver.get_assertions(), &pending.trail) {
-            check(&self.solver, &every_select)
-        } else {
-            check(&solver_holding(&pending.trail), &every_select)
-        };
+        let whole_path = check(&solver_holding(&pending.trail), &every_select);
         log::info!(
             "settled {} deferred path checks over {} facts: {whole_path:?}",
             pending.accesses.len(),
@@ -122,13 +120,35 @@ impl ARMCORTEXA {
         for access in &pending.accesses {
             let prefix = solver_holding(&pending.trail[..access.known_facts]);
             if let Some(why) = unproved_reason(check(&prefix, &access.selects)) {
-                return Err(MemorySafetyError::new(&format!(
+                return Err(format!(
                     "line {}: {} unprovable: {why}",
                     access.line, access.access
-                )));
+                ));
             }
         }
         Ok(())
+    }
+}
+
+impl ARMCORTEXA {
+    fn defer_path_check(
+        &self,
+        selects: Vec<ast::Bool>,
+        access: String,
+    ) -> Result<(), MemorySafetyError> {
+        PendingPathChecks::defer(
+            &self.pending_path_checks,
+            &self.solver,
+            selects,
+            self.current_line,
+            access,
+        )
+        .map_err(|why| MemorySafetyError::new(&why))
+    }
+
+    pub fn settle_path_checks(&self) -> Result<(), MemorySafetyError> {
+        PendingPathChecks::settle(&self.pending_path_checks)
+            .map_err(|why| MemorySafetyError::new(&why))
     }
 
     fn spilled_cells(&self, region: &str, offset: i64, width: i64) -> Option<SpilledCells> {

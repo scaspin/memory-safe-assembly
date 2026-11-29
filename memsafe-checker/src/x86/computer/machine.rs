@@ -380,6 +380,10 @@ impl Machine for X86_64 {
     type Operand = Operand;
     type Instruction = Instruction;
     type Lanes = DwordLaneBounds;
+
+    fn settle_path_checks(&self) -> Result<(), String> {
+        crate::computer::PendingPathChecks::settle(&self.pending_path_checks)
+    }
     type LoopLanes = DwordLaneBounds;
 
     const RETURN_REGISTER: usize = crate::x86::instruction_parser::RAX;
@@ -426,6 +430,7 @@ impl Machine for X86_64 {
         pc: usize,
         instruction: &Instruction,
     ) -> Result<ExecuteReturnType<Operand>, String> {
+        self.current_line = pc;
         let stack_pointer = self.registers[RSP].clone();
         self.registers[RSP] = self.rebased_stack_pointer(stack_pointer);
         X86_64::execute(self, pc, instruction)

@@ -435,6 +435,14 @@ fn unsat_within(solver: &Solver, units: u32, run: &dyn Fn() -> SatResult) -> boo
     decided_within(solver, units, run) == SatResult::Unsat
 }
 
+const QUICK_RESOURCE_LIMIT: u32 = 200_000;
+
+pub fn check_quickly(solver: &Solver, assumptions: &[ast::Bool]) -> SatResult {
+    decided_within(solver, QUICK_RESOURCE_LIMIT, &|| {
+        solver.check_assumptions(assumptions)
+    })
+}
+
 fn decided_within(solver: &Solver, units: u32, run: &dyn Fn() -> SatResult) -> SatResult {
     set_limits(solver, units, NO_TIMEOUT_MS);
     let decided = run();

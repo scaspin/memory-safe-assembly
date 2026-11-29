@@ -83,6 +83,7 @@ impl X86_64 {
         };
         let offset = address.offset + label_offset;
         let region = &self.memory[&name];
+        let symbol_name = symbol.clone();
         let start = ast::Int::new_const(symbol);
         let access = expression_to_ast(base_expr.clone())
             .ok_or_else(|| format!("no translation for access base {base_expr}"))?;
@@ -133,76 +134,100 @@ impl X86_64 {
         let shown = format_address(&base_expr, address.offset);
         let mut selects = self.select_assumptions(&base_expr);
         selects.extend(self.select_assumptions(&width));
-        if self.is_stack_alias(&name)
-            && self.stack_access_within_quickly(&base_expr, offset, &width, &selects)
-        {
-            log::info!("{ty} at {shown} proved in bounds");
-            return Ok(name);
-        }
+        let quick_bounds = if self.is_stack_alias(&name) {
+            self.stack_bounds()
+        } else {
+            let start = AbstractExpression::Abstract(symbol_name.clone());
+            Some((
+                start.clone(),
+                generate_expression("+", start, region.get_length()),
+            ))
+        };
         let with = |extra: &ast::Bool| {
             let mut all = selects.clone();
             all.push(extra.clone());
             all
         };
-        match (
-            check(&self.solver, &with(&below)),
-            check(&self.solver, &with(&past)),
-        ) {
-            (SatResult::Unsat, SatResult::Unsat) => {
-                if check(&self.solver, &selects) == SatResult::Sat {
-                    log::info!("{ty} at {shown} proved in bounds");
-                    Ok(name)
-                } else {
-                    Err(format!(
-                        "{ty} of {width} bytes at {shown} unprovable: path has no model"
-                    ))
-                }
-            }
-            (a, b) => {
-                log::info!(
-                    "below-region is {a:?} and past-end is {b:?}, model: {:?}",
-                    self.solver.get_model()
-                );
-                let extent = if self.is_stack_alias(&name) {
-                    format!("the stack frame (entry rsp + {})", self.stack_top)
-                } else {
-                    format!("region of length {}", region.get_length())
-                };
-                Err(format!(
-                    "{ty} of {width} bytes at {shown} not provably within {extent}"
-                ))
-            }
+        let (quick_below, quick_past) = (
+            check_quickly(&self.solver, &with(&below)),
+            check_quickly(&self.solver, &with(&past)),
+        );
+        let undecided = quick_below == SatResult::Unknown || quick_past == SatResult::Unknown;
+        let proved_quickly = undecided
+            && quick_below != SatResult::Sat
+            && quick_past != SatResult::Sat
+            && quick_bounds.is_some_and(|bounds| {
+                self.access_within_quickly(&base_expr, offset, &width, &selects, bounds)
+            });
+        let settled = |quick: SatResult, side: &ast::Bool| match quick {
+            SatResult::Unknown => check(&self.solver, &with(side)),
+            decided => decided,
+        };
+        let outcome = if proved_quickly {
+            (SatResult::Unsat, SatResult::Unsat)
+        } else {
+            (settled(quick_below, &below), settled(quick_past, &past))
+        };
+        if outcome == (SatResult::Unsat, SatResult::Unsat) {
+            crate::computer::PendingPathChecks::defer(
+                &self.pending_path_checks,
+                &self.solver,
+                selects,
+                self.current_line,
+                format!("{ty} of {width} bytes at {shown}"),
+            )?;
+            log::info!("{ty} at {shown} proved in bounds");
+            return Ok(name);
         }
+        let (below_result, past_result) = outcome;
+        log::info!(
+            "below-region is {below_result:?} and past-end is {past_result:?}, model: {:?}",
+            self.solver.get_model()
+        );
+        let extent = if self.is_stack_alias(&name) {
+            format!("the stack frame (entry rsp + {})", self.stack_top)
+        } else {
+            format!("region of length {}", region.get_length())
+        };
+        Err(format!(
+            "{ty} of {width} bytes at {shown} not provably within {extent}"
+        ))
     }
 
-    fn stack_access_within_quickly(
+    fn stack_bounds(&self) -> Option<(AbstractExpression, AbstractExpression)> {
+        let stack_pointer = &self.registers[RSP];
+        if stack_pointer.kind != RegisterKind::RegisterBase {
+            return None;
+        }
+        Some((
+            generate_expression(
+                "-",
+                stack_pointer.expression(),
+                AbstractExpression::Immediate(SYSV_RED_ZONE),
+            ),
+            generate_expression(
+                "+",
+                AbstractExpression::Abstract(STACK.to_string()),
+                AbstractExpression::Immediate(self.stack_top),
+            ),
+        ))
+    }
+
+    fn access_within_quickly(
         &self,
         base: &AbstractExpression,
         offset: i64,
         width: &AbstractExpression,
         selects: &[ast::Bool],
+        (lowest, highest): (AbstractExpression, AbstractExpression),
     ) -> bool {
         const MOST_SLICED_FACTS: usize = 400;
         const SLICE_UNITS: u32 = 2_000_000;
-        let stack_pointer = &self.registers[RSP];
-        if stack_pointer.kind != RegisterKind::RegisterBase {
-            return false;
-        }
         let first = generate_expression("+", base.clone(), AbstractExpression::Immediate(offset));
         let last = generate_expression(
             "-",
             generate_expression("+", first.clone(), width.clone()),
             AbstractExpression::Immediate(1),
-        );
-        let lowest = generate_expression(
-            "-",
-            stack_pointer.expression(),
-            AbstractExpression::Immediate(SYSV_RED_ZONE),
-        );
-        let highest = generate_expression(
-            "+",
-            AbstractExpression::Abstract(STACK.to_string()),
-            AbstractExpression::Immediate(self.stack_top),
         );
         let reduced = |e: AbstractExpression| {
             let spelled = self.frames_spelled_out(e);
