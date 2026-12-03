@@ -860,9 +860,18 @@ impl X86_64 {
                 let either_bit = (matches!(m, "or" | "and") && !same_register)
                     .then(|| self.bitwise_of_bits(m, &dst, &src))
                     .flatten();
+                let flipped_stack_address = (m == "xor" && width == 8 && !same_register)
+                    .then(|| {
+                        self.stack_address_with_low_bits_flipped(&dst, &src)
+                            .or_else(|| self.stack_address_with_low_bits_flipped(&src, &dst))
+                    })
+                    .flatten();
                 let result = match (m, same_register) {
                     _ if absorbing.is_some() => absorbing.expect("checked by the guard"),
                     _ if either_bit.is_some() => either_bit.expect("checked by the guard"),
+                    _ if flipped_stack_address.is_some() => {
+                        flipped_stack_address.expect("checked by the guard")
+                    }
                     ("sub" | "xor", true) => RegisterValue::new_imm(0),
                     ("and" | "or", true) => dst.clone(),
                     _ => {
@@ -1549,7 +1558,16 @@ impl X86_64 {
         if alignment / ENTRY_STACK_ALIGNMENT > WIDEST_ENTRY_PHASE_SPLIT {
             return Err(Vec::new());
         }
-        let realigned_residue = |dropped: i64| {
+        let feasible = self.feasible_entry_residues(offset, alignment);
+        match feasible.as_slice() {
+            [(dropped, _)] => Ok(*dropped),
+            _ => Err(feasible.into_iter().map(|(_, case)| case).collect()),
+        }
+    }
+
+    fn feasible_entry_residues(&self, offset: i64, modulus: i64) -> Vec<(i64, AbstractComparison)> {
+        let phase = (ENTRY_STACK_PHASE + offset).rem_euclid(ENTRY_STACK_ALIGNMENT);
+        let residue_is = |residue: i64| {
             AbstractComparison::new(
                 "==",
                 generate_expression(
@@ -1559,23 +1577,53 @@ impl X86_64 {
                         abstract_of(ENTRY_STACK_ADDRESS),
                         AbstractExpression::Immediate(offset),
                     ),
-                    AbstractExpression::Immediate(alignment),
+                    AbstractExpression::Immediate(modulus),
                 ),
-                AbstractExpression::Immediate(dropped),
+                AbstractExpression::Immediate(residue),
             )
         };
-        let feasible: Vec<(i64, AbstractComparison)> = (phase..alignment)
+        (phase..modulus)
             .step_by(ENTRY_STACK_ALIGNMENT as usize)
-            .map(|dropped| (dropped, realigned_residue(dropped)))
+            .map(|residue| (residue, residue_is(residue)))
             .filter(|(_, case)| {
                 comparison_to_ast(case.clone())
                     .is_some_and(|c| check(&self.solver, &[c]) != SatResult::Unsat)
             })
-            .collect();
-        match feasible.as_slice() {
-            [(dropped, _)] => Ok(*dropped),
-            _ => Err(feasible.into_iter().map(|(_, case)| case).collect()),
+            .collect()
+    }
+
+    fn stack_address_with_low_bits_flipped(
+        &self,
+        address: &RegisterValue,
+        flip: &RegisterValue,
+    ) -> Option<RegisterValue> {
+        if address.kind != RegisterKind::RegisterBase
+            || address.base != Some(abstract_of(STACK))
+            || flip.kind != RegisterKind::Immediate
+            || flip.offset <= 0
+        {
+            return None;
         }
+        let modulus = (flip.offset as u64 + 1).next_power_of_two() as i64;
+        if modulus / ENTRY_STACK_ALIGNMENT > WIDEST_ENTRY_PHASE_SPLIT {
+            return None;
+        }
+        let residue = if modulus <= ENTRY_STACK_ALIGNMENT {
+            (ENTRY_STACK_PHASE + address.offset).rem_euclid(modulus)
+        } else {
+            match self
+                .feasible_entry_residues(address.offset, modulus)
+                .as_slice()
+            {
+                [(residue, _)] => *residue,
+                _ => return None,
+            }
+        };
+        Some(RegisterValue::new(
+            address.kind.clone(),
+            address.base.clone(),
+            address.offset - residue + (residue ^ flip.offset),
+        ))
     }
 
     fn stack_pointer_at_fixed_offset(

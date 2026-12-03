@@ -335,6 +335,33 @@ fn aligning_the_stack_pointer_past_sixteen_splits_over_the_entry_phases() {
 }
 
 #[test]
+fn flipping_a_bit_of_a_realigned_stack_address_moves_it_by_a_known_amount() {
+    let mut c = X86_64::new();
+    run(&mut c, "subq $72,%rsp");
+    let ExecuteReturnType::SplitWorlds(phases) = run(&mut c, "andq $-256,%rsp") else {
+        panic!("a 256-byte realignment depends on the unknown entry phase");
+    };
+    c.solver
+        .assert(comparison_to_ast(phases[1].clone()).unwrap());
+    run(&mut c, "andq $-256,%rsp");
+    assert_eq!(c.registers[RSP].offset, -88);
+    run(&mut c, "leaq 0xc0(%rsp),%rbp");
+    run(&mut c, "xorq $0x80,%rbp");
+    assert_eq!(c.registers[RBP].base, Some(abstract_of(STACK)));
+    assert_eq!(c.registers[RBP].offset, -24);
+    run(&mut c, "xorq $0x80,%rbp");
+    assert_eq!(c.registers[RBP].offset, 104);
+}
+
+#[test]
+fn flipping_a_bit_above_the_known_stack_phase_stays_symbolic() {
+    let mut c = X86_64::new();
+    run(&mut c, "leaq -8(%rsp),%rbp");
+    run(&mut c, "xorq $0x80,%rbp");
+    assert_ne!(c.registers[RBP].base, Some(abstract_of(STACK)));
+}
+
+#[test]
 fn an_arithmetic_shift_of_a_negative_value_rounds_down() {
     let mut c = X86_64::new();
     c.set_abstract("rax".to_string(), abstract_of("v"));
