@@ -284,12 +284,16 @@ impl X86_64 {
         if width >= 8 {
             return false;
         }
+        let modulus = 1i64 << (width * 8);
+        if syntactically_within(&value.expression(), modulus as i128) {
+            return true;
+        }
         let Some(value) = expression_to_ast(value.expression()) else {
             return false;
         };
         let outside = ast::Bool::or(&[
             &value.lt(ast::Int::from_i64(0)),
-            &value.ge(ast::Int::from_i64(1i64 << (width * 8))),
+            &value.ge(ast::Int::from_i64(modulus)),
         ]);
         check(&self.solver, &[outside]) == SatResult::Unsat
     }

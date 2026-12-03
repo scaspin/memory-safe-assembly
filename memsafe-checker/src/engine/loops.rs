@@ -775,43 +775,16 @@ impl<M: Machine> Engine<M> {
             .simplify()
             .as_i64()
         };
-        let remaining = match (distance_of(expression), distance_of(&last.point.condition)) {
-            (Some(now), Some(before)) => {
-                let closing = before - now;
-                if closing == 0 || now.signum() != closing.signum() {
-                    return false;
-                }
-                now / closing
-            }
-            _ => {
-                let distance = generate_expression(
-                    "-",
-                    (*expression.left).clone(),
-                    (*expression.right).clone(),
-                );
-                if self.pinned_value(&distance).is_some() {
-                    return false;
-                }
-                let closing = expression_to_ast(generate_expression(
-                    "-",
-                    generate_expression(
-                        "-",
-                        (*last.point.condition.left).clone(),
-                        (*last.point.condition.right).clone(),
-                    ),
-                    generate_expression(
-                        "-",
-                        (*expression.left).clone(),
-                        (*expression.right).clone(),
-                    ),
-                ))
-                .and_then(|difference| difference.simplify().as_i64());
-                match (closing, self.bounded_guard(pc)) {
-                    (Some(closing), Some(bound)) if closing != 0 => bound / closing.abs(),
-                    _ => return false,
-                }
-            }
+        let (Some(now), Some(before)) =
+            (distance_of(expression), distance_of(&last.point.condition))
+        else {
+            return false;
         };
+        let closing = before - now;
+        if closing == 0 || now.signum() != closing.signum() {
+            return false;
+        }
+        let remaining = now / closing;
         let per_iteration = (self.instructions_run - last.point.instructions_run) as i64;
         let costs_too_much = remaining.saturating_mul(per_iteration) > UNROLLING_INSTRUCTION_BUDGET
             || remaining as usize > self.revisit_cap();
@@ -5753,6 +5726,7 @@ impl<M: Machine> Engine<M> {
         };
         let Some(value) = values
             .iter()
+            .filter(|value| !divides(value))
             .find(|value| {
                 self.proves(AbstractComparison::new(
                     "==",
@@ -6173,7 +6147,12 @@ fn multiplies_unknowns(e: &AbstractExpression) -> bool {
 fn differs_between_wraps(step: &AbstractExpression) -> bool {
     let structurally = match step {
         AbstractExpression::Expression(op, left, right) if op == "-" => {
-            left.applies("%") && right.applies("%")
+            left.applies("%") && right.applies("%") && {
+                let on_the_right = right.get_abstracts();
+                left.get_abstracts()
+                    .iter()
+                    .any(|symbol| on_the_right.contains(symbol))
+            }
         }
         AbstractExpression::Expression(op, left, right) if op == "+" => {
             differs_between_wraps(left) || differs_between_wraps(right)
@@ -6234,6 +6213,16 @@ fn is_fresh_symbol(symbol: &str) -> bool {
         && !number.is_empty()
         && number.chars().all(|c| c.is_ascii_digit())
         && stem.chars().all(|c| c.is_ascii_lowercase() || c == '_')
+}
+
+fn divides(e: &AbstractExpression) -> bool {
+    match e {
+        AbstractExpression::Expression(op, left, right) => {
+            matches!(op.as_str(), "/" | "%") || divides(left) || divides(right)
+        }
+        AbstractExpression::Register(register) => register.base.as_ref().is_some_and(divides),
+        _ => false,
+    }
 }
 
 const MAX_UNROLLED_LOW_BITS_MASK: i64 = 15;

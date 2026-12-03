@@ -397,6 +397,14 @@ impl X86_64 {
 
     pub fn write_gpr(&mut self, index: usize, width: i64, high: bool, value: RegisterValue) {
         self.loaded[index] = false;
+        let value = if width < 8
+            && value.kind == RegisterKind::RegisterBase
+            && value.expression().size() > crate::computer::MAX_EXPRESSION_NODES
+        {
+            self.unknown_of_bits(unknown(), width * 8)
+        } else {
+            value
+        };
         match width {
             8 => self.registers[index] = value,
             4 => self.registers[index] = self.narrow_checked(&value, 4),
