@@ -1,0 +1,83 @@
+    Finished `release` profile [optimized] target(s) in 0.28s
+counting annotated functions in every suite
+3218 checks; 2 suites at a time, 2 jobs each, quickest first; follow progress with: tail -f evaluation/results/2026-12-06-unconfinable/progress.txt
+--- run 1 graviola started 10:29:30
+--- run 1 awslc-x86 started 10:29:30
+--- run 1 awslc-x86 finished 10:29:47: run1/awslc-x86.tsv: 38 checks, 38 verified
+--- run 1 graviola finished 10:29:48: run1/graviola.tsv: 36 checks, 36 verified
+--- run 1 corecrypto started 10:29:48
+--- run 1 blake3-x86 started 10:29:48
+--- run 1 corecrypto finished 10:30:11: run1/corecrypto.tsv: 71 checks, 71 verified
+--- run 1 candle started 10:30:13
+--- run 1 candle finished 10:30:22: run1/candle.tsv: 15 checks, 15 verified
+--- run 1 openblas started 10:30:23
+--- run 1 openblas finished 10:30:31: run1/openblas.tsv: 18 checks, 18 verified
+--- run 1 blake3 started 10:30:33
+--- run 1 blake3-x86 finished 10:30:50: run1/blake3-x86.tsv: 35 checks, 35 verified
+--- run 1 ring started 10:30:51
+--- run 1 blake3 finished 10:31:12: run1/blake3.tsv: 14 checks, 14 verified
+--- run 1 bignum started 10:31:13
+--- run 1 ring finished 10:33:47: run1/ring.tsv: 32 checks, 32 verified
+--- run 1 openblas-x86 started 10:33:48
+--- run 1 bignum finished 10:36:12: run1/bignum.tsv: 73 checks, 73 verified
+--- run 1 libjpeg-x86 started 10:36:13
+--- run 1 openblas-x86 finished 10:40:47: run1/openblas-x86.tsv: 8 checks, 8 verified
+--- run 1 awslc started 10:40:49
+--- run 1 awslc finished 11:02:45: run1/awslc.tsv: 84 checks, 84 verified
+--- run 1 secsep-x86 started 11:02:46
+--- run 1 libjpeg-x86 finished 11:15:25: run1/libjpeg-x86.tsv: 126 checks, 30 FAIL, 71 verified, 1 TIMEOUT, 24 rejected
+--- run 1 ring-x86 started 11:15:25
+--- run 1 ring-x86 finished 11:31:11: run1/ring-x86.tsv: 59 checks, 2 FAIL, 56 verified, 1 TIMEOUT
+--- run 1 compression started 11:31:12
+--- run 1 secsep-x86 finished 11:39:38: run1/secsep-x86.tsv: 24 checks, 22 verified, 2 rejected
+--- run 1 openssl started 11:39:40
+--- run 1 openssl finished 11:47:51: run1/openssl.tsv: 136 checks, 131 verified, 5 rejected
+--- run 1 openssl-x86 started 11:47:52
+--- run 1 openssl-x86 finished 13:21:11: run1/openssl-x86.tsv: 187 checks, 1 FAIL, 176 verified, 7 TIMEOUT, 3 rejected
+--- run 1 compression-x86 started 13:21:12
+--- run 1 compression finished 14:28:08: run1/compression.tsv: 67 checks, 4 FAIL, 56 verified, 6 TIMEOUT, 1 rejected
+--- run 1 rav1d started 14:28:09
+--- run 1 compression-x86 finished 02:39:46: run1/compression-x86.tsv: 184 checks, 5 MEMCAP, 21 FAIL, 144 verified, 13 TIMEOUT, 1 rejected
+--- run 1 ffmpeg started 02:39:47
+--- run 1 rav1d finished 09:33:31: run1/rav1d.tsv: 591 checks, 5 FAIL, 535 verified, 10 TIMEOUT, 41 rejected
+--- run 1 ffmpeg finished 14:32:37: run1/ffmpeg.tsv: 1420 checks, 5 FAIL, 1369 verified, 17 TIMEOUT, 29 rejected
+evaluation/evaluate.sh: line 218: 55892 Terminated: 15          aggregate_progress
+bums-check: running the build script of graviola-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.29s
+bums-check: running the build script of crypto-playground (cargo check with BUMS_SKIP=1)
+   Compiling crypto-playground v0.1.0 (playgrounds/crypto-playground)
+    Finished `release` profile [optimized] target(s) in 4.20s
+bums-check: running the build script of corecrypto-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.03s
+bums-check: running the build script of candle-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.02s
+bums-check: running the build script of openblas-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.02s
+bums-check: running the build script of ring-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.02s
+bums-check: running the build script of bignum-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.03s
+bums-check: running the build script of openblas-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.02s
+bums-check: running the build script of libjpeg-turbo-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.02s
+bums-check: running the build script of crypto-playground (cargo check with BUMS_SKIP=1)
+   Compiling crypto-playground v0.1.0 (playgrounds/crypto-playground)
+    Finished `release` profile [optimized] target(s) in 5.92s
+bums-check: running the build script of ring-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.03s
+bums-check: running the build script of compression-playground (cargo check with BUMS_SKIP=1)
+    Checking compression-playground v0.1.0 (playgrounds/compression-playground)
+error: could not compile `compression-playground` (lib) due to 184 previous errors; 1 warning emitted
+bums-check: running the build script of openssl-playground (cargo check with BUMS_SKIP=1)
+    Checking openssl-playground v0.1.0 (playgrounds/openssl-playground)
+error: could not compile `openssl-playground` (lib) due to 5 previous errors
+bums-check: running the build script of openssl-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.02s
+bums-check: running the build script of compression-playground (cargo check with BUMS_SKIP=1)
+    Checking compression-playground v0.1.0 (playgrounds/compression-playground)
+error: could not compile `compression-playground` (lib) due to 67 previous errors
+bums-check: running the build script of rav1d-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.04s
+bums-check: running the build script of ffmpeg-playground (cargo check with BUMS_SKIP=1)
+    Finished `release` profile [optimized] target(s) in 0.03s

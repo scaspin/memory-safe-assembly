@@ -2,7 +2,7 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-awslc=${AWSLC:-/Users/shai/Documents/Princeton/aws-lc}
+awslc=${AWSLC:?set AWSLC to an aws-lc checkout}
 work=${WORK:-$here/work}
 mkdir -p "$work/build"
 

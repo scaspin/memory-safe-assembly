@@ -2,7 +2,7 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
-rav1d=${RAV1D:-/Users/shai/Documents/Princeton/rav1d}
+rav1d=${RAV1D:?set RAV1D to a rav1d checkout}
 work=${WORK:-$here/work}
 mkdir -p "$work"
 

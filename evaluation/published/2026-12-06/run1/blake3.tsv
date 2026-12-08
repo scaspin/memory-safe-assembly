@@ -1,0 +1,14 @@
+blake3_compress_in_place_portable	src/blake3_neon.rs	verified	0.222		891	0	891	238	0.091	0.000	0.000	0.014	0.000	0.010	0.046
+secp_scalar_mul	src/secp256k1_a64.rs	verified	0.217		277	2	277	178	0.007	0.000	0.000	0.010	0.000	0.092	0.008
+secp_scalar_add	src/secp256k1_a64.rs	verified	0.105		64	0	64	42	0.002	0.000	0.000	0.004	0.000	0.091	0.002
+secp_scalar_set_b32	src/secp256k1_a64.rs	verified	0.105		55	1	55	40	0.002	0.000	0.000	0.004	0.000	0.090	0.003
+secp_scalar_get_b32	src/secp256k1_a64.rs	verified	0.116		13	0	13	18	0.000	0.000	0.000	0.003	0.000	0.090	0.001
+secp_fe_mul	src/secp256k1_a64.rs	verified	0.210		192	0	192	110	0.001	0.000	0.000	0.009	0.000	0.092	0.001
+secp_fe_sqr	src/secp256k1_a64.rs	verified	0.115		126	0	126	40	0.001	0.000	0.000	0.003	0.000	0.090	0.001
+secp_fe_normalize	src/secp256k1_a64.rs	verified	0.105		42	0	42	22	0.001	0.000	0.000	0.005	0.000	0.091	0.001
+secp_fe_set_b32_mod	src/secp256k1_a64.rs	verified	0.116		59	1	59	62	0.003	0.000	0.000	0.005	0.000	0.091	0.002
+secp_fe_get_b32	src/secp256k1_a64.rs	verified	0.105		67	0	67	76	0.002	0.000	0.000	0.005	0.000	0.089	0.001
+secp_sha256_transform	src/secp256k1_a64.rs	verified	2.456		1959	1	5855	2052	1.412	0.158	0.002	0.121	0.032	0.092	0.598
+secp_sha256_write	src/secp256k1_a64.rs	verified	12.908		2020	5	29921	12551	7.288	1.181	0.059	0.761	0.236	0.093	3.245
+secp_sha256_finalize	src/secp256k1_a64.rs	verified	8.221		2100	8	21310	13645	4.867	0.018	0.004	0.696	0.029	0.093	2.496
+blake3_hash_many_neon	src/blake3_neon.rs	verified	39.178		2095	6	293549	83227	23.012	0.199	0.091	4.060	0.078	0.013	11.662

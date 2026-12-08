@@ -3,9 +3,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
-    let rav1d = PathBuf::from(
-        env::var("RAV1D").unwrap_or_else(|_| "/Users/shai/Documents/Princeton/rav1d".into()),
-    );
+    let rav1d = PathBuf::from(env::var("RAV1D").expect("set RAV1D to a rav1d checkout"));
     let config_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("..");
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
     let asm = rav1d.join("src/arm/64/ipred.S");

@@ -51,9 +51,9 @@ A2 and A3 also reproduce against stock FFmpeg 7.1.1 (`brew install ffmpeg`):
 
 ```sh
 cc nv24_slice.c $(pkg-config --cflags --libs libswscale libavutil) -o nv24_slice
-./nv24_slice 3             # bus error (A3)
+./nv24_slice 3             # bus error (nv24 odd slice)
 cc odd_rows.c  $(pkg-config --cflags --libs libswscale libavutil) -o odd_rows
-./odd_rows rgb24 640 481   # bus error (A2)
+./odd_rows rgb24 640 481   # bus error (rgb24 odd height)
 ```
 
 ---

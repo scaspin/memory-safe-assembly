@@ -1,0 +1,24 @@
+salsa20_words	src/lib.rs	verified	0.121		184	1	1192	2	0.020	0.000	0.000	0.001	0.000	0.004	0.001
+salsa20	src/lib.rs	verified	0.335		259	4	7032	250	0.137	0.005	0.004	0.029	0.002	0.004	0.052
+chacha_core	src/lib.rs	verified	0.104		76	1	589	2	0.003	0.000	0.000	0.001	0.000	0.004	0.002
+CRYPTO_poly1305_init	src/lib.rs	verified	0.121		34	0	34	2	0.002	0.000	0.000	0.001	0.000	0.005	0.000
+CRYPTO_chacha_20	src/lib.rs	verified	5.199		192	7	10535	7972	1.929	0.377	0.313	1.722	0.293	0.004	0.543
+CRYPTO_poly1305_finish	src/lib.rs	verified	2.301		345	5	7541	1652	0.283	0.005	0.020	1.802	0.004	0.004	0.076
+poly1305_donna_mul	src/lib.rs	verified	0.120		138	0	138	8	0.004	0.000	0.000	0.002	0.000	0.004	0.000
+CRYPTO_poly1305_update	src/lib.rs	verified	9.158		312	8	33021	20775	3.338	0.457	1.011	2.600	0.278	0.008	1.384
+sha512_block_data_order	src/lib.rs	verified	0.341		1738	2	14526	45	0.194	0.003	0.003	0.005	0.001	0.018	0.054
+poly1305_update	src/lib.rs	verified	1.996		270	6	19178	8940	0.829	0.038	0.082	0.818	0.030	0.004	0.149
+fe_mul_impl	src/lib.rs	verified	0.117		219	0	219	2	0.008	0.000	0.000	0.001	0.000	0.047	0.006
+fe_tobytes	src/lib.rs	verified	0.340		187	0	187	49	0.090	0.000	0.000	0.088	0.000	0.046	0.008
+fe_loose_invert	src/lib.rs	verified	2.547		3651	17	34113	2	0.769	0.002	0.000	0.001	0.000	0.048	1.689
+SHA512	src/lib.rs	verified	3.457		1875	6	151980	1918	2.221	0.008	0.018	0.097	0.001	0.017	0.996
+ge_madd	src/lib.rs	verified	0.110		387	3	825	2	0.030	0.000	0.000	0.001	0.000	0.047	0.022
+ge_p2_dbl	src/lib.rs	verified	0.109		744	0	744	2	0.023	0.000	0.000	0.001	0.000	0.045	0.009
+table_select	src/lib.rs	verified	0.226		579	0	579	46	0.023	0.000	0.000	0.058	0.000	0.045	0.008
+x25519_ge_scalarmult_base	src/lib.rs	verified	24.979		1957	34	154616	3108	6.125	0.005	0.000	5.835	0.000	0.054	12.863
+X25519	src/lib.rs	verified	107.319		4913	26	538085	582	17.853	0.018	0.000	0.668	0.000	0.063	88.678
+md5_block_asm_data_order	src/lib.rs	verified	0.110		638	1	1897	46	0.030	0.002	0.001	0.005	0.000	0.005	0.002
+md5_mutant_extra_block	src/lib.rs	rejected	0.120	line 21 (movl): read of 4 bytes at data_as_ptr + 64 not provably within region of length data_len * 1	638	1	643	24	0.011	0.000	0.000	0.003	0.000	0.005	0.001
+md5_mutant_no_zero_check	src/lib.rs	rejected	0.110	line 19 (movl): read of 4 bytes at data_as_ptr + 0 not provably within region of length data_len * 1	17	0	17	1	0.002	0.000	0.000	0.001	0.000	0.005	0.000
+x25519_sc_reduce	src/lib.rs	verified	117.233		676	0	676	18	117.099	0.000	0.000	0.002	0.000	0.048	0.010
+ED25519_sign	src/lib.rs	verified	2054.952		9917	62	5794657	119366	1167.322	0.376	0.329	279.106	0.062	0.066	607.647

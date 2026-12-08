@@ -32,7 +32,8 @@ evaluation/
     overhead.py        runtime overhead of the checked wrappers
   wrapper-overhead/    the overhead benchmark (Rust crate generated from the annotations)
   slow/<suite>.txt     functions that verify but need the long pass
-  published/           the sweep behind the paper's figures (rework-5f5018a4)
+  published/           rework-5f5018a4: the sweep behind the paper's figures
+                       2026-12-06: the latest full sweep, all 20 suites (the counts in the top-level README)
 ```
 
 To add a case study, add one line to `report/suites.py`; the sweep and every table and figure
@@ -78,6 +79,7 @@ interrupted sweep resumes where it stopped; delete a TSV to check that suite aga
 
 ```
 evaluation/evaluate.sh --from evaluation/published/rework-5f5018a4 --open    # redraw the paper's sweep
+evaluation/evaluate.sh --from evaluation/published/2026-12-06 --open         # redraw the latest full sweep
 evaluation/evaluate.sh --only "graviola candle" --stages "sweep report"      # a quick partial sweep
 evaluation/evaluate.sh --stages overhead --out evaluation/results/2026-11-15 # re-measure overhead only
 cd evaluation && python3 -m report results/2026-11-15 --open                 # the report on its own

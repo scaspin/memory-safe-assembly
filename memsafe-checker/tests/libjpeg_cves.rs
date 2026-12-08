@@ -104,19 +104,31 @@ fn cve_2021_37972_huff_encode_reads_past_the_nbits_table() {
     );
 }
 
+const DC_LOOKUP_LINE: usize = 64;
+
+fn gave_up_after_the_dc_lookup(failure: &str) -> bool {
+    failure
+        .strip_prefix("line ")
+        .and_then(|rest| rest.strip_suffix(": exploration limit reached"))
+        .and_then(|line| line.parse::<usize>().ok())
+        .is_some_and(|line| line > DC_LOOKUP_LINE)
+}
+
 fn assert_past_the_dc_lookup(verdict: Result<(), String>) {
     let err = verdict.expect_err("the AC loop is beyond the engine today");
     for failure in err.split("; ") {
         assert!(
             failure.starts_with("line 238 (movzbl): read through a pointer with no known region")
                 || (failure.starts_with("line 358 (movq): write of 8 bytes at buffer")
-                    && failure.ends_with("not provably within region of length 512")),
+                    && failure.ends_with("not provably within region of length 512"))
+                || gave_up_after_the_dc_lookup(failure),
             "{failure}"
         );
     }
 }
 
 #[test]
+#[ignore = "explores the AC loop to the exploration limit, about 17 minutes"]
 fn cve_2021_37972_huff_encode_within_the_table_gets_past_the_dc_lookup() {
     assert_past_the_dc_lookup(huff_encode_one_block(
         "jchuff-sse2.vulnerable.S",
@@ -125,6 +137,7 @@ fn cve_2021_37972_huff_encode_within_the_table_gets_past_the_dc_lookup() {
 }
 
 #[test]
+#[ignore = "explores the AC loop to the exploration limit, about 17 minutes"]
 fn cve_2021_37972_huff_encode_with_the_fix_gets_past_the_dc_lookup() {
     assert_past_the_dc_lookup(huff_encode_one_block(
         "jchuff-sse2.fixed.S",

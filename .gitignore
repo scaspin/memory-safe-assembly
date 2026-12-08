@@ -13,3 +13,5 @@ __pycache__/
 evaluation/results/
 target-isolated/
 /s2n-bignum
+pyvenv.cfg
+bugs/reports/*FOR-FILING*.md

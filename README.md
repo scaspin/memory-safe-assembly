@@ -83,27 +83,30 @@ Tooling:
 - [bums-check](bums-check): the whole-crate driver
 
 Case studies, each a crate of annotated declarations in [playgrounds](playgrounds). The counts are
-annotations verified out of annotations checked, from the full sweep of 2026-12-06. They leave out
-the 106 `rejects` annotations, all of which were rejected as required; the rest of each total is
-`FAIL`, `TIMEOUT` (300 s) or `MEMCAP`.
+annotations verified out of annotations checked, from the full sweep in
+[evaluation/published/2026-12-06](evaluation/published/2026-12-06)
+(`evaluation/evaluate.sh --from evaluation/published/2026-12-06` redraws its report). "Rejected correctly" counts `rejects` annotations: exact contracts that the
+assembly breaks (usually an over-read that relies on caller padding), which the checker must fail
+and did. Those are left out of the verified totals; the rest of each total is `FAIL`, `TIMEOUT`
+(300 s) or `MEMCAP`.
 
-| crate | from | AArch64 | x86-64 |
-|---|---|---|---|
-| [crypto-playground](playgrounds/crypto-playground) | [aws-lc-rs](https://github.com/aws/aws-lc-rs) (AES, SHA, ChaCha20, Poly1305, bignum) | 84 / 84 | 38 / 38 |
-| [openssl-playground](playgrounds/openssl-playground) | [OpenSSL](https://github.com/openssl/openssl) 4.1.0 perlasm | 131 / 131 | 176 / 184 |
-| [ring-playground](playgrounds/ring-playground) | [ring](https://github.com/briansmith/ring) | 32 / 32 | 56 / 59 |
-| [bignum-playground](playgrounds/bignum-playground) | [s2n-bignum](https://github.com/awslabs/s2n-bignum) | 73 / 73 | |
-| [graviola-playground](playgrounds/graviola-playground) | [graviola](https://github.com/ctz/graviola) | 36 / 36 | |
-| [corecrypto-playground](playgrounds/corecrypto-playground) | Apple corecrypto | 71 / 71 | |
-| [blake3-secp256k1-playground](playgrounds/blake3-secp256k1-playground) | [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) and [libsecp256k1](https://github.com/bitcoin-core/secp256k1) | 14 / 14 | 35 / 35 |
-| [secsep-playground](playgrounds/secsep-playground) | BoringSSL functions from the SecSep evaluation | | 22 / 22 |
-| [rav1d-playground](playgrounds/rav1d-playground) | [rav1d](https://github.com/memorysafety/rav1d) / dav1d video decoding | 535 / 550 | |
-| [ffmpeg-playground](playgrounds/ffmpeg-playground) | [FFmpeg](https://ffmpeg.org) codecs and DSP | 1369 / 1391 | |
-| [libjpeg-turbo-playground](playgrounds/libjpeg-turbo-playground) | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) SIMD | | 71 / 102 |
-| [openblas-playground](playgrounds/openblas-playground) | [OpenBLAS](https://github.com/OpenMathLib/OpenBLAS) BLAS kernels | 18 / 18 | 8 / 8 |
-| [candle-playground](playgrounds/candle-playground) | inline `asm!` in [candle](https://github.com/huggingface/candle) | 15 / 15 | |
-| [compression-playground](playgrounds/compression-playground) | [isa-l](https://github.com/intel/isa-l), [zlib-ng](https://github.com/zlib-ng/zlib-ng) and [zstd](https://github.com/facebook/zstd) | 56 / 66 | 144 / 183 |
-| **total** | | **2434 / 2481** | **550 / 631** |
+| crate | from | AArch64 verified | AArch64 rejected correctly | x86-64 verified | x86-64 rejected correctly |
+|---|---|--:|--:|--:|--:|
+| [crypto-playground](playgrounds/crypto-playground) | [aws-lc-rs](https://github.com/aws/aws-lc-rs) (AES, SHA, ChaCha20, Poly1305, bignum) | 84 / 84 | 0 | 38 / 38 | 0 |
+| [openssl-playground](playgrounds/openssl-playground) | [OpenSSL](https://github.com/openssl/openssl) 4.1.0 perlasm | 131 / 131 | 5 | 176 / 184 | 3 |
+| [ring-playground](playgrounds/ring-playground) | [ring](https://github.com/briansmith/ring) | 32 / 32 | 0 | 56 / 59 | 0 |
+| [bignum-playground](playgrounds/bignum-playground) | [s2n-bignum](https://github.com/awslabs/s2n-bignum) | 73 / 73 | 0 | | |
+| [graviola-playground](playgrounds/graviola-playground) | [graviola](https://github.com/ctz/graviola) | 36 / 36 | 0 | | |
+| [corecrypto-playground](playgrounds/corecrypto-playground) | Apple corecrypto | 71 / 71 | 0 | | |
+| [blake3-secp256k1-playground](playgrounds/blake3-secp256k1-playground) | [BLAKE3](https://github.com/BLAKE3-team/BLAKE3) and [libsecp256k1](https://github.com/bitcoin-core/secp256k1) | 14 / 14 | 0 | 35 / 35 | 0 |
+| [secsep-playground](playgrounds/secsep-playground) | BoringSSL functions from the SecSep evaluation | | | 22 / 22 | 2 |
+| [rav1d-playground](playgrounds/rav1d-playground) | [rav1d](https://github.com/memorysafety/rav1d) / dav1d video decoding | 535 / 550 | 41 | | |
+| [ffmpeg-playground](playgrounds/ffmpeg-playground) | [FFmpeg](https://ffmpeg.org) codecs and DSP | 1369 / 1391 | 29 | | |
+| [libjpeg-turbo-playground](playgrounds/libjpeg-turbo-playground) | [libjpeg-turbo](https://github.com/libjpeg-turbo/libjpeg-turbo) SIMD | | | 71 / 102 | 24 |
+| [openblas-playground](playgrounds/openblas-playground) | [OpenBLAS](https://github.com/OpenMathLib/OpenBLAS) BLAS kernels | 18 / 18 | 0 | 8 / 8 | 0 |
+| [candle-playground](playgrounds/candle-playground) | inline `asm!` in [candle](https://github.com/huggingface/candle) | 15 / 15 | 0 | | |
+| [compression-playground](playgrounds/compression-playground) | [isa-l](https://github.com/intel/isa-l), [zlib-ng](https://github.com/zlib-ng/zlib-ng) and [zstd](https://github.com/facebook/zstd) | 56 / 66 | 1 | 144 / 183 | 1 |
+| **total** | | **2434 / 2481** | **76** | **550 / 631** | **30** |
 
 Other material:
 

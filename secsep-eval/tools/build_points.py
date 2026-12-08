@@ -1,6 +1,6 @@
 import json,re,sys,os,collections
 S=os.path.dirname(os.path.abspath(__file__))
-E='/Users/shai/Documents/Princeton/msa-secsep/secsep-eval'
+E=os.environ.get('SECSEP_EVAL',os.path.dirname(S))
 ann=json.load(open(f'{S}/ann.json'))
 bench={'salsa20.S':'salsa20','chacha20.S':'chacha20','poly1305.S':'poly1305','sha512.S':'sha512','x25519.S':'x25519','ed25519_sign.S':'ed25519_sign'}
 bums={}

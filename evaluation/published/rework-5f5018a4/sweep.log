@@ -2,17 +2,17 @@ other sweeps finished Wed Nov 11 16:27:19 EST 2026
     Finished `release` profile [optimized] target(s) in 0.12s
 === run 1 crypto Wed Nov 11 16:27:19 EST 2026
 bums-check: running the build script of crypto-playground (cargo check with BUMS_SKIP=1)
-   Compiling crypto-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/crypto-playground)
+   Compiling crypto-playground v0.1.0 (crypto-playground)
     Finished `release` profile [optimized] target(s) in 6.80s
 bums-check: 82 functions: 82 verified (2 skipped); 57s wall, 91s of checking
 === run 1 crypto slow Wed Nov 11 16:28:16 EST 2026
 bums-check: running the build script of crypto-playground (cargo check with BUMS_SKIP=1)
-   Compiling crypto-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/crypto-playground)
+   Compiling crypto-playground v0.1.0 (crypto-playground)
     Finished `release` profile [optimized] target(s) in 6.39s
 bums-check: 2 functions: 2 verified (0 skipped); 1290s wall, 1425s of checking
 === run 1 crypto-x86 Wed Nov 11 16:49:47 EST 2026
 bums-check: running the build script of crypto-playground (cargo check with BUMS_SKIP=1)
-   Compiling crypto-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/crypto-playground)
+   Compiling crypto-playground v0.1.0 (crypto-playground)
     Finished `release` profile [optimized] target(s) in 5.75s
 bums-check: 38 functions: 38 verified (0 skipped); 15s wall, 14s of checking
 === run 1 bignum Wed Nov 11 16:50:02 EST 2026
@@ -65,12 +65,12 @@ bums-check: running the build script of ffmpeg-playground (cargo check with BUMS
 bums-check: 14 functions: 14 verified (0 skipped); 3079s wall, 5910s of checking
 === run 1 compression Thu Nov 12 03:34:35 EST 2026
 bums-check: running the build script of compression-playground (cargo check with BUMS_SKIP=1)
-    Checking compression-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/compression-playground)
+    Checking compression-playground v0.1.0 (compression-playground)
 error: could not compile `compression-playground` (lib) due to 184 previous errors; 1 warning emitted
 bums-check: 67 functions: 40 verified, 11 FAIL, 9 TIMEOUT, 7 ERROR (0 skipped); 1577s wall, 3000s of checking
 === run 1 compression-x86 Thu Nov 12 04:00:52 EST 2026
 bums-check: running the build script of compression-playground (cargo check with BUMS_SKIP=1)
-    Checking compression-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/compression-playground)
+    Checking compression-playground v0.1.0 (compression-playground)
 error: could not compile `compression-playground` (lib) due to 67 previous errors
 bums-check: 184 functions: 141 verified, 20 FAIL, 23 TIMEOUT (0 skipped); 4349s wall, 8459s of checking
 === sizes corecrypto Thu Nov 12 05:13:22 EST 2026
@@ -81,11 +81,11 @@ bums-check: running the build script of graviola-playground (cargo check with BU
     Finished `release` profile [optimized] target(s) in 0.02s
 === sizes crypto Thu Nov 12 05:13:22 EST 2026
 bums-check: running the build script of crypto-playground (cargo check with BUMS_SKIP=1)
-   Compiling crypto-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/crypto-playground)
+   Compiling crypto-playground v0.1.0 (crypto-playground)
     Finished `release` profile [optimized] target(s) in 6.91s
 === sizes crypto-x86 Thu Nov 12 05:13:30 EST 2026
 bums-check: running the build script of crypto-playground (cargo check with BUMS_SKIP=1)
-   Compiling crypto-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/crypto-playground)
+   Compiling crypto-playground v0.1.0 (crypto-playground)
     Finished `release` profile [optimized] target(s) in 3.96s
 === sizes bignum Thu Nov 12 05:13:34 EST 2026
 bums-check: running the build script of bignum-playground (cargo check with BUMS_SKIP=1)
@@ -110,11 +110,11 @@ bums-check: running the build script of ffmpeg-playground (cargo check with BUMS
     Finished `release` profile [optimized] target(s) in 0.02s
 === sizes compression Thu Nov 12 05:14:22 EST 2026
 bums-check: running the build script of compression-playground (cargo check with BUMS_SKIP=1)
-    Checking compression-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/compression-playground)
+    Checking compression-playground v0.1.0 (compression-playground)
 error: could not compile `compression-playground` (lib) due to 184 previous errors; 1 warning emitted
 === sizes compression-x86 Thu Nov 12 05:14:23 EST 2026
 bums-check: running the build script of compression-playground (cargo check with BUMS_SKIP=1)
-    Checking compression-playground v0.1.0 (/Users/shai/Documents/Princeton/memory-safe-assembly/.claude/worktrees/row-strides/compression-playground)
+    Checking compression-playground v0.1.0 (compression-playground)
 error: could not compile `compression-playground` (lib) due to 67 previous errors
 2267 verified functions plotted from evaluation/results-rework-5f5018a4/run1; 0 verified rows without a parsed annotation
 median time 0.28 s, median clauses 11, median tokens 100

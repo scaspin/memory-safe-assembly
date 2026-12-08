@@ -38,8 +38,8 @@ Do not re-report what we already know (listed in the scope section), except to c
 - Read-only. Do NOT run cargo, rustc, bums-check, or any build; do not edit the repository.
   Scratch files go under `$CLAUDE_JOB_DIR/tmp/audit/<your-name>/`.
 - Upstream sources (shallow checkouts, read-only): `$CLAUDE_JOB_DIR/tmp/src/{ffmpeg,zlib-ng,isa-l,zstd,graviola,openblas,candle}`;
-  rav1d at `/Users/shai/Documents/Princeton/rav1d`; aws-lc at `/Users/shai/Documents/Princeton/aws-lc`;
-  s2n-bignum at `/Users/shai/Documents/Princeton/s2n-bignum`. The assembly BUMS checked is in each
+  rav1d at `$RAV1D`; aws-lc at `$AWSLC`;
+  s2n-bignum at `$S2N_BIGNUM`. The assembly BUMS checked is in each
   playground (`asm/`, `include/`, or `target/bums-check/release/build/<crate>-*/out/`).
 - Verdict per function: `<playground>/asm-status.tsv` where present. Only verified functions matter
   most; failing ones matter only if the failure was "fixed" by tightening a clause the caller doesn't uphold.
