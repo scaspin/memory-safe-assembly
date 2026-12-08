@@ -1,4 +1,3 @@
-
 #[bums_macros::check_mem_safe("ccn_add.S", r.len(), r.as_mut_ptr(), s.as_ptr(), t.as_ptr(), [s.len() == r.len(), t.len() == r.len()])]
 fn ccn_add_asm(r: &mut [u64], s: &[u64], t: &[u64]) -> u64;
 

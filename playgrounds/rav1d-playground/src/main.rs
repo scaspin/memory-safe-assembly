@@ -8,7 +8,7 @@ mod rav1dsrc;
 #[cfg(target_arch = "aarch64")]
 mod asm;
 #[cfg(target_arch = "aarch64")]
-use rav1dsrc::bitdepth::{BitDepth, BitDepth16, BitDepth8};
+use rav1dsrc::bitdepth::{BitDepth, BitDepth8, BitDepth16};
 
 #[cfg(target_arch = "x86_64")]
 mod x86_64;

@@ -1,4 +1,3 @@
-
 #[bums_macros::check_mem_safe("bignum_add_p384.S", z.as_mut_ptr(), x.as_ptr(), y.as_ptr())]
 fn bignum_add_p384(z: &mut [u64; 6], x: &[u64; 6], y: &[u64; 6]);
 

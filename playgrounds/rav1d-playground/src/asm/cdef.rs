@@ -60,7 +60,12 @@ fn cdef_filter8_8bpc_neon(
 
 #[bums::check_mem_safe("cdef.S", src.as_ptr(), stride, variance.as_mut_ptr(), bitdepth_max,
     [src.len() == stride * 8, stride >= 8, variance.len() == 1])]
-fn cdef_find_dir_8bpc_neon(src: &[u8], stride: usize, variance: &mut [u32], bitdepth_max: i32) -> i32;
+fn cdef_find_dir_8bpc_neon(
+    src: &[u8],
+    stride: usize,
+    variance: &mut [u32],
+    bitdepth_max: i32,
+) -> i32;
 
 #[bums::check_mem_safe("cdef.S", tmp.as_mut_ptr().add(24), src.as_ptr(), src_stride, left.as_ptr(), top.as_ptr().add(2), bottom.as_ptr().add(2), h, edges,
     [tmp.len() == 104, src.len() == src_stride * h + 2, left.len() == 16, top.len() == src_stride + 4 + 6, bottom.len() == src_stride + 4 + 6, h >= 4, h <= 8, src_stride >= 4])]
@@ -145,4 +150,9 @@ fn cdef_filter8_16bpc_neon(
 
 #[bums::check_mem_safe("cdef16.S", src.as_ptr(), stride, variance.as_mut_ptr(), bitdepth_max,
     [src.len() == stride * 8, stride >= 8, variance.len() == 1])]
-fn cdef_find_dir_16bpc_neon(src: &[u16], stride: usize, variance: &mut [u32], bitdepth_max: i32) -> i32;
+fn cdef_find_dir_16bpc_neon(
+    src: &[u16],
+    stride: usize,
+    variance: &mut [u32],
+    bitdepth_max: i32,
+) -> i32;

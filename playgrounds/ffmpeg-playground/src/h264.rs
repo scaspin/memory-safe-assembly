@@ -2,59 +2,157 @@ use bums_macros as bums;
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 8, src.len() == (h + 2) * stride + 16, stride >= 9, stride <= 1073741824, h % 4 == 0, h >= 4, h <= 16, x <= 7, y <= 7])]
-fn ff_put_h264_chroma_mc8_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_put_h264_chroma_mc8_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 8, src.len() == (h + 2) * stride + 16, stride >= 9, stride <= 1073741824, h % 4 == 0, h >= 4, h <= 16, x <= 7, y <= 7])]
-fn ff_avg_h264_chroma_mc8_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_avg_h264_chroma_mc8_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 4, src.len() == (h + 2) * stride + 16, stride >= 5, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_put_h264_chroma_mc4_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_put_h264_chroma_mc4_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 4, src.len() == (h + 2) * stride + 16, stride >= 5, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_avg_h264_chroma_mc4_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_avg_h264_chroma_mc4_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 2, src.len() == (h + 2) * stride + 16, stride >= 3, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_put_h264_chroma_mc2_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_put_h264_chroma_mc2_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 2, src.len() == (h + 2) * stride + 16, stride >= 3, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_avg_h264_chroma_mc2_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_avg_h264_chroma_mc2_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 8, src.len() == (h + 2) * stride + 16, stride >= 9, stride <= 1073741824, h % 4 == 0, h >= 4, h <= 16, x <= 7, y <= 7])]
-fn ff_put_rv40_chroma_mc8_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_put_rv40_chroma_mc8_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 8, src.len() == (h + 2) * stride + 16, stride >= 9, stride <= 1073741824, h % 4 == 0, h >= 4, h <= 16, x <= 7, y <= 7])]
-fn ff_avg_rv40_chroma_mc8_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_avg_rv40_chroma_mc8_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 4, src.len() == (h + 2) * stride + 16, stride >= 5, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_put_rv40_chroma_mc4_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_put_rv40_chroma_mc4_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 4, src.len() == (h + 2) * stride + 16, stride >= 5, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_avg_rv40_chroma_mc4_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_avg_rv40_chroma_mc4_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 8, src.len() == (h + 2) * stride + 16, stride >= 9, stride <= 1073741824, h % 4 == 0, h >= 4, h <= 16, x <= 7, y <= 7])]
-fn ff_put_vc1_chroma_mc8_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_put_vc1_chroma_mc8_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 8, src.len() == (h + 2) * stride + 16, stride >= 9, stride <= 1073741824, h % 4 == 0, h >= 4, h <= 16, x <= 7, y <= 7])]
-fn ff_avg_vc1_chroma_mc8_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_avg_vc1_chroma_mc8_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 4, src.len() == (h + 2) * stride + 16, stride >= 5, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_put_vc1_chroma_mc4_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_put_vc1_chroma_mc4_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264cmc_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride, h, x, y,
     [dst.len() == (h - 1) * stride + 4, src.len() == (h + 2) * stride + 16, stride >= 5, stride <= 1073741824, h % 2 == 0, h >= 2, h <= 16, x <= 7, y <= 7])]
-fn ff_avg_vc1_chroma_mc4_neon(dst: &mut [u8], src: &[u8], stride: usize, h: usize, x: usize, y: usize);
+fn ff_avg_vc1_chroma_mc4_neon(
+    dst: &mut [u8],
+    src: &[u8],
+    stride: usize,
+    h: usize,
+    x: usize,
+    y: usize,
+);
 
 #[bums::check_mem_safe("h264pred_neon.S", src.as_mut_ptr().add(stride + 1), stride,
     [src.len() == 16 * stride + 17, stride >= 17, stride <= 1073741824])]
@@ -591,4 +689,3 @@ fn ff_avg_h264_qpel16_mc13_neon_10(dst: &mut [u16], src: &[u16], stride: usize);
 #[bums::check_mem_safe("h264qpel_neon.S", dst.as_mut_ptr(), src.as_ptr().add(2 * stride / 2 + 2), stride,
     [dst.len() == 15 * stride / 2 + 16, src.len() == 22 * stride / 2 + 8, stride >= 42, stride <= 1073741824, stride % 2 == 0])]
 fn ff_avg_h264_qpel16_mc33_neon_10(dst: &mut [u16], src: &[u16], stride: usize);
-

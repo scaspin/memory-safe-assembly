@@ -30,24 +30,66 @@ fn ff_pixelutils_sad32_neon(src1: &[u8], stride1: usize, src2: &[u8], stride2: u
 
 #[bums::check_mem_safe("aes.S", a.as_ptr(), dst.as_mut_ptr(), src.as_ptr(), count, iv.as_mut_ptr(), rounds,
     [a.len() == 288, dst.len() == 16 * count, src.len() == 16 * count, iv.len() == 16, count <= 67108864, rounds == 10])]
-fn ff_aes_encrypt_10_neon(a: &[u8], dst: &mut [u8], src: &[u8], count: usize, iv: &mut [u8], rounds: usize);
+fn ff_aes_encrypt_10_neon(
+    a: &[u8],
+    dst: &mut [u8],
+    src: &[u8],
+    count: usize,
+    iv: &mut [u8],
+    rounds: usize,
+);
 
 #[bums::check_mem_safe("aes.S", a.as_ptr(), dst.as_mut_ptr(), src.as_ptr(), count, iv.as_mut_ptr(), rounds,
     [a.len() == 288, dst.len() == 16 * count, src.len() == 16 * count, iv.len() == 16, count <= 67108864, rounds == 12])]
-fn ff_aes_encrypt_12_neon(a: &[u8], dst: &mut [u8], src: &[u8], count: usize, iv: &mut [u8], rounds: usize);
+fn ff_aes_encrypt_12_neon(
+    a: &[u8],
+    dst: &mut [u8],
+    src: &[u8],
+    count: usize,
+    iv: &mut [u8],
+    rounds: usize,
+);
 
 #[bums::check_mem_safe("aes.S", a.as_ptr(), dst.as_mut_ptr(), src.as_ptr(), count, iv.as_mut_ptr(), rounds,
     [a.len() == 288, dst.len() == 16 * count, src.len() == 16 * count, iv.len() == 16, count <= 67108864, rounds == 14])]
-fn ff_aes_encrypt_14_neon(a: &[u8], dst: &mut [u8], src: &[u8], count: usize, iv: &mut [u8], rounds: usize);
+fn ff_aes_encrypt_14_neon(
+    a: &[u8],
+    dst: &mut [u8],
+    src: &[u8],
+    count: usize,
+    iv: &mut [u8],
+    rounds: usize,
+);
 
 #[bums::check_mem_safe("aes.S", a.as_ptr(), dst.as_mut_ptr(), src.as_ptr(), count, iv.as_mut_ptr(), rounds,
     [a.len() == 288, dst.len() == 16 * count, src.len() == 16 * count, iv.len() == 16, count <= 67108864, rounds == 10])]
-fn ff_aes_decrypt_10_neon(a: &[u8], dst: &mut [u8], src: &[u8], count: usize, iv: &mut [u8], rounds: usize);
+fn ff_aes_decrypt_10_neon(
+    a: &[u8],
+    dst: &mut [u8],
+    src: &[u8],
+    count: usize,
+    iv: &mut [u8],
+    rounds: usize,
+);
 
 #[bums::check_mem_safe("aes.S", a.as_ptr(), dst.as_mut_ptr(), src.as_ptr(), count, iv.as_mut_ptr(), rounds,
     [a.len() == 288, dst.len() == 16 * count, src.len() == 16 * count, iv.len() == 16, count <= 67108864, rounds == 12])]
-fn ff_aes_decrypt_12_neon(a: &[u8], dst: &mut [u8], src: &[u8], count: usize, iv: &mut [u8], rounds: usize);
+fn ff_aes_decrypt_12_neon(
+    a: &[u8],
+    dst: &mut [u8],
+    src: &[u8],
+    count: usize,
+    iv: &mut [u8],
+    rounds: usize,
+);
 
 #[bums::check_mem_safe("aes.S", a.as_ptr(), dst.as_mut_ptr(), src.as_ptr(), count, iv.as_mut_ptr(), rounds,
     [a.len() == 288, dst.len() == 16 * count, src.len() == 16 * count, iv.len() == 16, count <= 67108864, rounds == 14])]
-fn ff_aes_decrypt_14_neon(a: &[u8], dst: &mut [u8], src: &[u8], count: usize, iv: &mut [u8], rounds: usize);
+fn ff_aes_decrypt_14_neon(
+    a: &[u8],
+    dst: &mut [u8],
+    src: &[u8],
+    count: usize,
+    iv: &mut [u8],
+    rounds: usize,
+);

@@ -246,14 +246,7 @@ fn ipred_cfl_ac_444_8bpc_neon(
 
 #[bums::check_mem_safe("ipred.S", dst.as_mut_ptr(), stride, pal.as_ptr(), idx.as_ptr(), w, h,
     [dst.len() == stride * h, pal.len() == 8, idx.len() == w * h / 2, w >= 4, h >= 4, w <= 64, h <= 64, 64 % h == 0, 64 % w == 0, stride >= w])]
-fn pal_pred_8bpc_neon(
-    dst: &mut [u8],
-    stride: usize,
-    pal: &[u8],
-    idx: &[u8],
-    w: usize,
-    h: usize,
-);
+fn pal_pred_8bpc_neon(dst: &mut [u8], stride: usize, pal: &[u8], idx: &[u8], w: usize, h: usize);
 
 #[bums::check_mem_safe("ipred.S", dst.as_mut_ptr(), stride, topleft.as_ptr(), width, height, dxy, max_base_xy,
     [dst.len() == stride * height, topleft.len() == 64 + 64 + (64 + 15) * 2 + 16, max_base_xy + 1 <= width + height, max_base_xy + 1 >= width, width >= 4, height >= 4, width <= 64, height <= 64, 64 % height == 0, 64 % width == 0, stride >= width, dxy >= 1, dxy <= 1023])]
@@ -344,7 +337,13 @@ fn ipred_z2_fill3_8bpc_neon(
 
 #[bums::check_mem_safe("ipred.S", out.as_mut_ptr(), hsz, in_0.as_ptr(), end, bitdepth_max,
     [out.len() == 286, in_0.len() == 129, hsz >= 8, hsz <= 16, end >= 0, end <= hsz])]
-fn ipred_z1_upsample_edge_8bpc_neon(out: &mut [u8], hsz: usize, in_0: &[u8], end: i32, bitdepth_max: i32);
+fn ipred_z1_upsample_edge_8bpc_neon(
+    out: &mut [u8],
+    hsz: usize,
+    in_0: &[u8],
+    end: i32,
+    bitdepth_max: i32,
+);
 
 #[bums::check_mem_safe("ipred.S", out.as_mut_ptr(), hsz, in_0.as_ptr(), bitdepth_max,
     [out.len() == 65, in_0.len() == 129, hsz >= 4, hsz <= 8, hsz % 4 == 0])]
@@ -604,14 +603,7 @@ fn ipred_cfl_ac_444_16bpc_neon(
 
 #[bums::check_mem_safe("ipred16.S", dst.as_mut_ptr(), stride, pal.as_ptr(), idx.as_ptr(), w, h,
     [dst.len() == (stride / 2) * h, pal.len() == 8, idx.len() == w * h / 2, w >= 4, h >= 4, w <= 64, h <= 64, 64 % h == 0, 64 % w == 0, (stride / 2) >= w, stride % 2 == 0])]
-fn pal_pred_16bpc_neon(
-    dst: &mut [u16],
-    stride: usize,
-    pal: &[u16],
-    idx: &[u8],
-    w: usize,
-    h: usize,
-);
+fn pal_pred_16bpc_neon(dst: &mut [u16], stride: usize, pal: &[u16], idx: &[u8], w: usize, h: usize);
 
 #[bums::check_mem_safe("ipred16.S", dst.as_mut_ptr(), stride, topleft.as_ptr(), width, height, dxy, max_base_xy,
     [dst.len() == (stride / 2) * height, topleft.len() == 64 + 64 + (64 + 15) * 2 + 16, max_base_xy + 1 <= width + height, max_base_xy + 1 >= width, width >= 4, height >= 4, width <= 64, height <= 64, 64 % height == 0, 64 % width == 0, (stride / 2) >= width, dxy >= 1, dxy <= 1023, stride % 2 == 0])]
@@ -702,7 +694,13 @@ fn ipred_z2_fill3_16bpc_neon(
 
 #[bums::check_mem_safe("ipred16.S", out.as_mut_ptr(), hsz, in_0.as_ptr(), end, bitdepth_max,
     [out.len() == 286, in_0.len() == 129, hsz >= 8, hsz <= 16, end >= 0, end <= hsz])]
-fn ipred_z1_upsample_edge_16bpc_neon(out: &mut [u16], hsz: usize, in_0: &[u16], end: i32, bitdepth_max: i32);
+fn ipred_z1_upsample_edge_16bpc_neon(
+    out: &mut [u16],
+    hsz: usize,
+    in_0: &[u16],
+    end: i32,
+    bitdepth_max: i32,
+);
 
 #[bums::check_mem_safe("ipred16.S", out.as_mut_ptr(), hsz, in_0.as_ptr(), bitdepth_max,
     [out.len() == 65, in_0.len() == 129, hsz >= 4, hsz <= 8, hsz % 4 == 0])]
@@ -710,7 +708,13 @@ fn ipred_z2_upsample_edge_16bpc_neon(out: &mut [u16], hsz: usize, in_0: &[u16], 
 
 #[bums::check_mem_safe("ipred16.S", out.as_mut_ptr(), sz, in_0.as_ptr().add(1), end, strength,
     [out.len() == (sz + 15) / 16 * 16, in_0.len() == 145, sz >= 4, sz <= 128, strength >= 1, strength <= 3, end >= 4, end <= 128])]
-fn ipred_z1_filter_edge_16bpc_neon(out: &mut [u16], sz: usize, in_0: &[u16], end: i32, strength: i32);
+fn ipred_z1_filter_edge_16bpc_neon(
+    out: &mut [u16],
+    sz: usize,
+    in_0: &[u16],
+    end: i32,
+    strength: i32,
+);
 
 #[bums::check_mem_safe("ipred16.S", dst.as_mut_ptr(), src.as_ptr_range().end, n,
     [dst.len() == src.len(), src.len() == n, n >= 8, n % 8 == 0])]

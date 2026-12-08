@@ -43,7 +43,11 @@ fn fe_tobytes(s: &mut [u8; 32], f: &[u64; 5]);
 fn fe_loose_invert(out: &mut [u64; 5], z: &[u64; 5]);
 
 #[bums_macros::check_mem_safe("x25519.S", out_shared_key.as_mut_ptr(), private_key.as_ptr(), peer_public_value.as_ptr())]
-fn X25519(out_shared_key: &mut [u8; 32], private_key: &[u8; 32], peer_public_value: &[u8; 32]) -> i32;
+fn X25519(
+    out_shared_key: &mut [u8; 32],
+    private_key: &[u8; 32],
+    peer_public_value: &[u8; 32],
+) -> i32;
 
 #[bums_macros::check_mem_safe("ed25519_sign.S", r.as_mut_ptr(), p.as_ptr(), q.as_ptr())]
 fn ge_madd(r: &mut [u64; 20], p: &[u64; 20], q: &[u64; 15]);

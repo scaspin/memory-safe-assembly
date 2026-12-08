@@ -187,7 +187,8 @@ fn chunkmemset_safe_avx2(buf: &mut [u8], pos: usize, dist: usize, len: u32, left
      dist <= pos,
      len >= 1,
      len <= left]))]
-fn chunkmemset_safe_avx512(buf: &mut [u8], pos: usize, dist: usize, len: u32, left: u32) -> *mut u8;
+fn chunkmemset_safe_avx512(buf: &mut [u8], pos: usize, dist: usize, len: u32, left: u32)
+-> *mut u8;
 
 #[cfg_attr(target_arch = "aarch64", bums::check_mem_safe("zng_chunkset_neon.S", buf.as_mut_ptr().add(pos), buf.as_mut_ptr().add(pos - dist), len, left,
     [buf.len() == pos + left,
@@ -206,7 +207,12 @@ fn chunkmemset_safe_neon(buf: &mut [u8], pos: usize, dist: usize, len: u32, left
      prev.len() == w_size,
      head.len() == 65536,
      w_size == 256 || w_size == 512 || w_size == 1024 || w_size == 2048 || w_size == 4096 || w_size == 8192 || w_size == 16384 || w_size == 32768]))]
-fn slide_hash_sse2(s: &mut ([u8; 64], u32, [u8; 28], usize, usize), prev: &mut [u16], head: &mut [u16], w_size: u32);
+fn slide_hash_sse2(
+    s: &mut ([u8; 64], u32, [u8; 28], usize, usize),
+    prev: &mut [u16],
+    head: &mut [u16],
+    w_size: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("zng_slide_hash_avx2-x86_64.S", s as *mut _,
     [s.1 == w_size,
@@ -215,7 +221,12 @@ fn slide_hash_sse2(s: &mut ([u8; 64], u32, [u8; 28], usize, usize), prev: &mut [
      prev.len() == w_size,
      head.len() == 65536,
      w_size == 256 || w_size == 512 || w_size == 1024 || w_size == 2048 || w_size == 4096 || w_size == 8192 || w_size == 16384 || w_size == 32768]))]
-fn slide_hash_avx2(s: &mut ([u8; 64], u32, [u8; 28], usize, usize), prev: &mut [u16], head: &mut [u16], w_size: u32);
+fn slide_hash_avx2(
+    s: &mut ([u8; 64], u32, [u8; 28], usize, usize),
+    prev: &mut [u16],
+    head: &mut [u16],
+    w_size: u32,
+);
 
 #[cfg_attr(target_arch = "aarch64", bums::check_mem_safe("zng_slide_hash_neon.S", s as *mut _,
     [s.1 == w_size,
@@ -224,4 +235,9 @@ fn slide_hash_avx2(s: &mut ([u8; 64], u32, [u8; 28], usize, usize), prev: &mut [
      prev.len() == w_size,
      head.len() == 65536,
      w_size == 256 || w_size == 512 || w_size == 1024 || w_size == 2048 || w_size == 4096 || w_size == 8192 || w_size == 16384 || w_size == 32768]))]
-fn slide_hash_neon(s: &mut ([u8; 64], u32, [u8; 28], usize, usize), prev: &mut [u16], head: &mut [u16], w_size: u32);
+fn slide_hash_neon(
+    s: &mut ([u8; 64], u32, [u8; 28], usize, usize),
+    prev: &mut [u16],
+    head: &mut [u16],
+    w_size: u32,
+);

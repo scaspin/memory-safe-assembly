@@ -14,11 +14,23 @@ fn adler32_avx2_4(adler: u32, start: &[u8], length: usize) -> u32;
 
 #[cfg_attr(target_arch = "aarch64", bums::check_mem_safe("igzip_deflate_hash_aarch64.S", rejects, hash_table.as_mut_ptr(), hash_mask, current_index, dict.as_ptr(), dict_len,
     [hash_table.len() == hash_mask + 1, hash_mask <= 65535, dict.len() == dict_len, dict_len <= 32768]))]
-fn isal_deflate_hash_aarch64(hash_table: &mut [u16], hash_mask: u32, current_index: u32, dict: &[u8], dict_len: u32);
+fn isal_deflate_hash_aarch64(
+    hash_table: &mut [u16],
+    hash_mask: u32,
+    current_index: u32,
+    dict: &[u8],
+    dict_len: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("igzip_deflate_hash-x86_64.S", rejects, hash_table.as_mut_ptr(), hash_mask, current_index, dict.as_ptr(), dict_len,
     [hash_table.len() == hash_mask + 1, hash_mask <= 65535, dict.len() == dict_len, dict_len <= 32768]))]
-fn isal_deflate_hash_crc_01(hash_table: &mut [u16], hash_mask: u32, current_index: u32, dict: &[u8], dict_len: u32);
+fn isal_deflate_hash_crc_01(
+    hash_table: &mut [u16],
+    hash_mask: u32,
+    current_index: u32,
+    dict: &[u8],
+    dict_len: u32,
+);
 
 #[cfg_attr(target_arch = "aarch64", bums::check_mem_safe("isal_update_histogram.S", start.as_ptr(), length, histogram.as_mut_ptr(),
     [start.len() == length, length <= 2147483647]))]
@@ -37,9 +49,21 @@ mod dictionary_of_at_least_four_bytes {
 
     #[cfg_attr(target_arch = "aarch64", bums::check_mem_safe("igzip_deflate_hash_aarch64.S", hash_table.as_mut_ptr(), hash_mask, current_index, dict.as_ptr(), dict_len,
         [hash_table.len() == hash_mask + 1, hash_mask <= 65535, dict.len() == dict_len, dict_len >= 4, dict_len <= 32768]))]
-    fn isal_deflate_hash_aarch64(hash_table: &mut [u16], hash_mask: u32, current_index: u32, dict: &[u8], dict_len: u32);
+    fn isal_deflate_hash_aarch64(
+        hash_table: &mut [u16],
+        hash_mask: u32,
+        current_index: u32,
+        dict: &[u8],
+        dict_len: u32,
+    );
 
     #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("igzip_deflate_hash-x86_64.S", hash_table.as_mut_ptr(), hash_mask, current_index, dict.as_ptr(), dict_len,
         [hash_table.len() == hash_mask + 1, hash_mask <= 65535, dict.len() == dict_len, dict_len >= 4, dict_len <= 32768]))]
-    fn isal_deflate_hash_crc_01(hash_table: &mut [u16], hash_mask: u32, current_index: u32, dict: &[u8], dict_len: u32);
+    fn isal_deflate_hash_crc_01(
+        hash_table: &mut [u16],
+        hash_mask: u32,
+        current_index: u32,
+        dict: &[u8],
+        dict_len: u32,
+    );
 }

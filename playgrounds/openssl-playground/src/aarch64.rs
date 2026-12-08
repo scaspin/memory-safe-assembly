@@ -35,88 +35,295 @@ fn aes_v8_decrypt(input: &[u8; 16], output: &mut [u8; 16], key: &([u32; 60], u32
 fn aes_v8_ecb_encrypt(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), enc: i32);
 
 #[bums_macros::check_mem_safe("aesv8-armx.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key as *const _, ivec.as_mut_ptr(), enc, [key.1 == 10 || key.1 == 12 || key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_v8_cbc_encrypt(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), ivec: &mut [u8; 16], enc: i32);
+fn aes_v8_cbc_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key: &([u32; 60], u32),
+    ivec: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("aesv8-armx.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key as *const _, ivec.as_ptr(), [key.1 == 10 || key.1 == 12 || key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_v8_ctr32_encrypt_blocks(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), ivec: &[u8; 16]);
+fn aes_v8_ctr32_encrypt_blocks(
+    input: &[u8],
+    output: &mut [u8],
+    key: &([u32; 60], u32),
+    ivec: &[u8; 16],
+);
 
 #[bums_macros::check_mem_safe("aesv8-armx.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key as *const _, ivec.as_ptr(), [key.1 == 10 || key.1 == 12 || key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_v8_ctr32_encrypt_blocks_unroll12_eor3(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), ivec: &[u8; 16]);
+fn aes_v8_ctr32_encrypt_blocks_unroll12_eor3(
+    input: &[u8],
+    output: &mut [u8],
+    key: &([u32; 60], u32),
+    ivec: &[u8; 16],
+);
 
 #[bums_macros::check_mem_safe("aesv8-armx.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1 as *const _, key2 as *const _, iv.as_ptr(), [key1.1 == 10 || key1.1 == 14, key2.1 == key1.1, input.len() >= 16, input.len() == output.len()])]
-fn aes_v8_xts_encrypt(input: &[u8], output: &mut [u8], key1: &([u32; 60], u32), key2: &([u32; 60], u32), iv: &[u8; 16]);
+fn aes_v8_xts_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &([u32; 60], u32),
+    key2: &([u32; 60], u32),
+    iv: &[u8; 16],
+);
 
 #[bums_macros::check_mem_safe("aesv8-armx.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1 as *const _, key2 as *const _, iv.as_ptr(), [key1.1 == 10 || key1.1 == 14, key2.1 == key1.1, input.len() >= 16, input.len() == output.len()])]
-fn aes_v8_xts_decrypt(input: &[u8], output: &mut [u8], key1: &([u32; 60], u32), key2: &([u32; 60], u32), iv: &[u8; 16]);
+fn aes_v8_xts_decrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &([u32; 60], u32),
+    key2: &([u32; 60], u32),
+    iv: &[u8; 16],
+);
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 10, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_gcm_enc_128_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn aes_gcm_enc_128_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 10, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_gcm_dec_128_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn aes_gcm_dec_128_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 12, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_gcm_enc_192_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn aes_gcm_enc_192_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 12, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_gcm_dec_192_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn aes_gcm_dec_192_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_gcm_enc_256_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn aes_gcm_enc_256_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn aes_gcm_dec_256_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn aes_gcm_dec_256_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8-unroll8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 10, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn unroll8_eor3_aes_gcm_enc_128_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn unroll8_eor3_aes_gcm_enc_128_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8-unroll8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 10, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn unroll8_eor3_aes_gcm_dec_128_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn unroll8_eor3_aes_gcm_dec_128_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8-unroll8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 12, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn unroll8_eor3_aes_gcm_enc_192_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn unroll8_eor3_aes_gcm_enc_192_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8-unroll8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 12, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn unroll8_eor3_aes_gcm_dec_192_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn unroll8_eor3_aes_gcm_dec_192_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8-unroll8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn unroll8_eor3_aes_gcm_enc_256_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn unroll8_eor3_aes_gcm_enc_256_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-gcm-armv8-unroll8_64.S", input.as_ptr(), input.len() * 8, output.as_mut_ptr(), xi.as_mut_ptr(), ivec.as_mut_ptr(), key as *const _, [key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn unroll8_eor3_aes_gcm_dec_256_kernel(input: &[u8], output: &mut [u8], xi: &mut [u64; 36], ivec: &mut [u8; 16], key: &([u32; 60], u32)) -> usize;
+fn unroll8_eor3_aes_gcm_dec_256_kernel(
+    input: &[u8],
+    output: &mut [u8],
+    xi: &mut [u64; 36],
+    ivec: &mut [u8; 16],
+    key: &([u32; 60], u32),
+) -> usize;
 
 #[bums_macros::check_mem_safe("aes-sha1-armv8.S", csrc.as_ptr(), cdst.as_mut_ptr(), csrc.len(), dsrc.as_ptr(), ddst.as_mut_ptr(), dsrc.len(), arg as *const _, [arg.1 == 10 || arg.1 == 12 || arg.1 == 14, csrc.len() >= 16, csrc.len() % 16 == 0, csrc.len() == cdst.len(), dsrc.len() == csrc.len(), ddst.len() == 20])]
-fn asm_aescbc_sha1_hmac(csrc: &[u8], cdst: &mut [u8], dsrc: &[u8], ddst: &mut [u8], arg: &(*const [u32; 60], u8, *const [u8; 16], *const [u32; 5], *const [u32; 5])) -> i32;
+fn asm_aescbc_sha1_hmac(
+    csrc: &[u8],
+    cdst: &mut [u8],
+    dsrc: &[u8],
+    ddst: &mut [u8],
+    arg: &(
+        *const [u32; 60],
+        u8,
+        *const [u8; 16],
+        *const [u32; 5],
+        *const [u32; 5],
+    ),
+) -> i32;
 
 #[bums_macros::check_mem_safe("aes-sha1-armv8.S", csrc.as_ptr(), cdst.as_mut_ptr(), csrc.len(), dsrc.as_ptr(), ddst.as_mut_ptr(), dsrc.len(), arg as *const _, [arg.1 == 10 || arg.1 == 12 || arg.1 == 14, csrc.len() >= 16, csrc.len() % 16 == 0, csrc.len() == cdst.len(), dsrc.len() == csrc.len(), ddst.len() == 20])]
-fn asm_sha1_hmac_aescbc_dec(csrc: &[u8], cdst: &mut [u8], dsrc: &[u8], ddst: &mut [u8], arg: &(*const [u32; 60], u8, *const [u8; 16], *const [u32; 5], *const [u32; 5]));
+fn asm_sha1_hmac_aescbc_dec(
+    csrc: &[u8],
+    cdst: &mut [u8],
+    dsrc: &[u8],
+    ddst: &mut [u8],
+    arg: &(
+        *const [u32; 60],
+        u8,
+        *const [u8; 16],
+        *const [u32; 5],
+        *const [u32; 5],
+    ),
+);
 
 #[bums_macros::check_mem_safe("aes-sha256-armv8.S", csrc.as_ptr(), cdst.as_mut_ptr(), csrc.len(), dsrc.as_ptr(), ddst.as_mut_ptr(), dsrc.len(), arg as *const _, [arg.1 == 10 || arg.1 == 12 || arg.1 == 14, csrc.len() >= 16, csrc.len() % 16 == 0, csrc.len() == cdst.len(), dsrc.len() == csrc.len(), ddst.len() == 32])]
-fn asm_aescbc_sha256_hmac(csrc: &[u8], cdst: &mut [u8], dsrc: &[u8], ddst: &mut [u8], arg: &(*const [u32; 60], u8, *const [u8; 16], *const [u32; 8], *const [u32; 8])) -> i32;
+fn asm_aescbc_sha256_hmac(
+    csrc: &[u8],
+    cdst: &mut [u8],
+    dsrc: &[u8],
+    ddst: &mut [u8],
+    arg: &(
+        *const [u32; 60],
+        u8,
+        *const [u8; 16],
+        *const [u32; 8],
+        *const [u32; 8],
+    ),
+) -> i32;
 
 #[bums_macros::check_mem_safe("aes-sha256-armv8.S", csrc.as_ptr(), cdst.as_mut_ptr(), csrc.len(), dsrc.as_ptr(), ddst.as_mut_ptr(), dsrc.len(), arg as *const _, [arg.1 == 10 || arg.1 == 12 || arg.1 == 14, csrc.len() >= 16, csrc.len() % 16 == 0, csrc.len() == cdst.len(), dsrc.len() == csrc.len(), ddst.len() == 32])]
-fn asm_sha256_hmac_aescbc_dec(csrc: &[u8], cdst: &mut [u8], dsrc: &[u8], ddst: &mut [u8], arg: &(*const [u32; 60], u8, *const [u8; 16], *const [u32; 8], *const [u32; 8]));
+fn asm_sha256_hmac_aescbc_dec(
+    csrc: &[u8],
+    cdst: &mut [u8],
+    dsrc: &[u8],
+    ddst: &mut [u8],
+    arg: &(
+        *const [u32; 60],
+        u8,
+        *const [u8; 16],
+        *const [u32; 8],
+        *const [u32; 8],
+    ),
+);
 
 #[bums_macros::check_mem_safe("aes-sha512-armv8.S", rejects, csrc.as_ptr(), cdst.as_mut_ptr(), csrc.len(), dsrc.as_ptr(), ddst.as_mut_ptr(), dsrc.len(), arg as *const _, [arg.1 == 10 || arg.1 == 12 || arg.1 == 14, csrc.len() >= 16, csrc.len() % 16 == 0, csrc.len() == cdst.len(), dsrc.len() == csrc.len(), ddst.len() == 64])]
-fn asm_aescbc_sha512_hmac(csrc: &[u8], cdst: &mut [u8], dsrc: &[u8], ddst: &mut [u8], arg: &(*const [u32; 60], u8, *const [u8; 16], *const [u64; 8], *const [u64; 8]));
+fn asm_aescbc_sha512_hmac(
+    csrc: &[u8],
+    cdst: &mut [u8],
+    dsrc: &[u8],
+    ddst: &mut [u8],
+    arg: &(
+        *const [u32; 60],
+        u8,
+        *const [u8; 16],
+        *const [u64; 8],
+        *const [u64; 8],
+    ),
+);
 
 #[bums_macros::check_mem_safe("aes-sha512-armv8.S", symbol = "asm_aescbc_sha512_hmac", csrc.as_ptr(), cdst.as_mut_ptr(), cdst.len(), dsrc.as_ptr(), ddst.as_mut_ptr(), dsrc.len(), arg as *const _, [arg.1 == 10 || arg.1 == 12 || arg.1 == 14, cdst.len() >= 16, cdst.len() % 16 == 0, csrc.len() == cdst.len() + 16, dsrc.len() == cdst.len(), ddst.len() == 64])]
-fn asm_aescbc_sha512_hmac_padded(csrc: &[u8], cdst: &mut [u8], dsrc: &[u8], ddst: &mut [u8], arg: &(*const [u32; 60], u8, *const [u8; 16], *const [u64; 8], *const [u64; 8]));
+fn asm_aescbc_sha512_hmac_padded(
+    csrc: &[u8],
+    cdst: &mut [u8],
+    dsrc: &[u8],
+    ddst: &mut [u8],
+    arg: &(
+        *const [u32; 60],
+        u8,
+        *const [u8; 16],
+        *const [u64; 8],
+        *const [u64; 8],
+    ),
+);
 
 #[bums_macros::check_mem_safe("aes-sha512-armv8.S", csrc.as_ptr(), cdst.as_mut_ptr(), csrc.len(), dsrc.as_ptr(), ddst.as_mut_ptr(), dsrc.len(), arg as *const _, [arg.1 == 10 || arg.1 == 12 || arg.1 == 14, csrc.len() >= 16, csrc.len() % 16 == 0, csrc.len() == cdst.len(), dsrc.len() == csrc.len(), ddst.len() == 64])]
-fn asm_sha512_hmac_aescbc_dec(csrc: &[u8], cdst: &mut [u8], dsrc: &[u8], ddst: &mut [u8], arg: &(*const [u32; 60], u8, *const [u8; 16], *const [u64; 8], *const [u64; 8]));
+fn asm_sha512_hmac_aescbc_dec(
+    csrc: &[u8],
+    cdst: &mut [u8],
+    dsrc: &[u8],
+    ddst: &mut [u8],
+    arg: &(
+        *const [u32; 60],
+        u8,
+        *const [u8; 16],
+        *const [u64; 8],
+        *const [u64; 8],
+    ),
+);
 
 #[bums_macros::check_mem_safe("bsaes-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key as *const _, ivec.as_mut_ptr(), enc, [key.1 == 10 || key.1 == 12 || key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn ossl_bsaes_cbc_encrypt(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), ivec: &mut [u8; 16], enc: i32);
+fn ossl_bsaes_cbc_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key: &([u32; 60], u32),
+    ivec: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("bsaes-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key as *const _, ivec.as_ptr(), [key.1 == 10 || key.1 == 12 || key.1 == 14, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn ossl_bsaes_ctr32_encrypt_blocks(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), ivec: &[u8; 16]);
+fn ossl_bsaes_ctr32_encrypt_blocks(
+    input: &[u8],
+    output: &mut [u8],
+    key: &([u32; 60], u32),
+    ivec: &[u8; 16],
+);
 
 #[bums_macros::check_mem_safe("bsaes-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1 as *const _, key2 as *const _, iv.as_ptr(), [key1.1 == 10 || key1.1 == 14, key2.1 == key1.1, input.len() >= 16, input.len() == output.len()])]
-fn ossl_bsaes_xts_encrypt(input: &[u8], output: &mut [u8], key1: &([u32; 60], u32), key2: &([u32; 60], u32), iv: &[u8; 16]);
+fn ossl_bsaes_xts_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &([u32; 60], u32),
+    key2: &([u32; 60], u32),
+    iv: &[u8; 16],
+);
 
 #[bums_macros::check_mem_safe("bsaes-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1 as *const _, key2 as *const _, iv.as_ptr(), [key1.1 == 10 || key1.1 == 14, key2.1 == key1.1, input.len() >= 16, input.len() == output.len()])]
-fn ossl_bsaes_xts_decrypt(input: &[u8], output: &mut [u8], key1: &([u32; 60], u32), key2: &([u32; 60], u32), iv: &[u8; 16]);
+fn ossl_bsaes_xts_decrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &([u32; 60], u32),
+    key2: &([u32; 60], u32),
+    iv: &[u8; 16],
+);
 
 #[bums_macros::check_mem_safe("vpaes-armv8.S", user_key.as_ptr(), bits, key as *mut _, [bits == 128 || bits == 192 || bits == 256, user_key.len() * 8 == bits])]
 fn vpaes_set_encrypt_key(user_key: &[u8], bits: i32, key: &mut ([u32; 60], u32)) -> i32;
@@ -131,7 +338,13 @@ fn vpaes_encrypt(input: &[u8; 16], output: &mut [u8; 16], key: &([u32; 60], u32)
 fn vpaes_decrypt(input: &[u8; 16], output: &mut [u8; 16], key: &([u32; 60], u32));
 
 #[bums_macros::check_mem_safe("vpaes-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key as *const _, ivec.as_mut_ptr(), enc, [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn vpaes_cbc_encrypt(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), ivec: &mut [u8; 16], enc: i32);
+fn vpaes_cbc_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key: &([u32; 60], u32),
+    ivec: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("vpaes-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key as *const _, enc, [key.1 == 9 || key.1 == 11 || key.1 == 13, input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
 fn vpaes_ecb_encrypt(input: &[u8], output: &mut [u8], key: &([u32; 60], u32), enc: i32);
@@ -311,7 +524,13 @@ fn sm4_v8_decrypt(input: &[u8; 16], output: &mut [u8; 16], key: &[u32; 32]);
 fn sm4_v8_ecb_encrypt(input: &[u8], output: &mut [u8], key: &[u32; 32], enc: i32);
 
 #[bums_macros::check_mem_safe("sm4-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key.as_ptr(), ivec.as_mut_ptr(), enc, [input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn sm4_v8_cbc_encrypt(input: &[u8], output: &mut [u8], key: &[u32; 32], ivec: &mut [u8; 16], enc: i32);
+fn sm4_v8_cbc_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key: &[u32; 32],
+    ivec: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("sm4-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key.as_ptr(), ivec.as_ptr(), [input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
 fn sm4_v8_ctr32_encrypt_blocks(input: &[u8], output: &mut [u8], key: &[u32; 32], ivec: &[u8; 16]);
@@ -332,16 +551,36 @@ fn vpsm4_decrypt(input: &[u8; 16], output: &mut [u8; 16], key: &[u32; 32]);
 fn vpsm4_ecb_encrypt(input: &[u8], output: &mut [u8], key: &[u32; 32], enc: i32);
 
 #[bums_macros::check_mem_safe("vpsm4-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key.as_ptr(), ivec.as_mut_ptr(), enc, [input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn vpsm4_cbc_encrypt(input: &[u8], output: &mut [u8], key: &[u32; 32], ivec: &mut [u8; 16], enc: i32);
+fn vpsm4_cbc_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key: &[u32; 32],
+    ivec: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("vpsm4-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key.as_ptr(), ivec.as_ptr(), [input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
 fn vpsm4_ctr32_encrypt_blocks(input: &[u8], output: &mut [u8], key: &[u32; 32], ivec: &[u8; 16]);
 
 #[bums_macros::check_mem_safe("vpsm4-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1.as_ptr(), key2.as_ptr(), iv.as_mut_ptr(), enc, [input.len() >= 16, input.len() == output.len()])]
-fn vpsm4_xts_encrypt(input: &[u8], output: &mut [u8], key1: &[u32; 32], key2: &[u32; 32], iv: &mut [u8; 16], enc: i32);
+fn vpsm4_xts_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &[u32; 32],
+    key2: &[u32; 32],
+    iv: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("vpsm4-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1.as_ptr(), key2.as_ptr(), iv.as_mut_ptr(), enc, [input.len() >= 16, input.len() == output.len()])]
-fn vpsm4_xts_encrypt_gb(input: &[u8], output: &mut [u8], key1: &[u32; 32], key2: &[u32; 32], iv: &mut [u8; 16], enc: i32);
+fn vpsm4_xts_encrypt_gb(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &[u32; 32],
+    key2: &[u32; 32],
+    iv: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("vpsm4_ex-armv8.S", user_key.as_ptr(), key.as_mut_ptr())]
 fn vpsm4_ex_set_encrypt_key(user_key: &[u8; 16], key: &mut [u32; 32]) -> i32;
@@ -359,16 +598,36 @@ fn vpsm4_ex_decrypt(input: &[u8; 16], output: &mut [u8; 16], key: &[u32; 32]);
 fn vpsm4_ex_ecb_encrypt(input: &[u8], output: &mut [u8], key: &[u32; 32], enc: i32);
 
 #[bums_macros::check_mem_safe("vpsm4_ex-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key.as_ptr(), ivec.as_mut_ptr(), enc, [input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
-fn vpsm4_ex_cbc_encrypt(input: &[u8], output: &mut [u8], key: &[u32; 32], ivec: &mut [u8; 16], enc: i32);
+fn vpsm4_ex_cbc_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key: &[u32; 32],
+    ivec: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("vpsm4_ex-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len() / 16, key.as_ptr(), ivec.as_ptr(), [input.len() >= 16, input.len() % 16 == 0, input.len() == output.len()])]
 fn vpsm4_ex_ctr32_encrypt_blocks(input: &[u8], output: &mut [u8], key: &[u32; 32], ivec: &[u8; 16]);
 
 #[bums_macros::check_mem_safe("vpsm4_ex-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1.as_ptr(), key2.as_ptr(), iv.as_mut_ptr(), enc, [input.len() >= 16, input.len() == output.len()])]
-fn vpsm4_ex_xts_encrypt(input: &[u8], output: &mut [u8], key1: &[u32; 32], key2: &[u32; 32], iv: &mut [u8; 16], enc: i32);
+fn vpsm4_ex_xts_encrypt(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &[u32; 32],
+    key2: &[u32; 32],
+    iv: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("vpsm4_ex-armv8.S", input.as_ptr(), output.as_mut_ptr(), input.len(), key1.as_ptr(), key2.as_ptr(), iv.as_mut_ptr(), enc, [input.len() >= 16, input.len() == output.len()])]
-fn vpsm4_ex_xts_encrypt_gb(input: &[u8], output: &mut [u8], key1: &[u32; 32], key2: &[u32; 32], iv: &mut [u8; 16], enc: i32);
+fn vpsm4_ex_xts_encrypt_gb(
+    input: &[u8],
+    output: &mut [u8],
+    key1: &[u32; 32],
+    key2: &[u32; 32],
+    iv: &mut [u8; 16],
+    enc: i32,
+);
 
 #[bums_macros::check_mem_safe("arm64cpuid.S")]
 fn _armv7_neon_probe();

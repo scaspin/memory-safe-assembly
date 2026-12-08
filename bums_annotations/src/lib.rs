@@ -1897,7 +1897,13 @@ pub fn read_program(path: &std::path::Path) -> std::io::Result<Vec<String>> {
 pub fn parse_annotation(attr: TokenStream, item: TokenStream) -> Result<Annotation> {
     let vars: CallColon = syn::parse2(item)?;
     let mut attributes: AttributeList = syn::parse2(attr)?;
-    let convention = match attributes.options.abi.as_ref().map(LitStr::value).as_deref() {
+    let convention = match attributes
+        .options
+        .abi
+        .as_ref()
+        .map(LitStr::value)
+        .as_deref()
+    {
         Some("Rust") => CallingConvention::Rust,
         _ => CallingConvention::C,
     };

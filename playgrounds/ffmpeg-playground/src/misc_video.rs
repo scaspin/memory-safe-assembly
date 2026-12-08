@@ -271,4 +271,3 @@ fn ff_avg_h264_qpel16_mc00_neon(dst: &mut [u8], src: &[u8], stride: usize);
 #[bums::check_mem_safe("hpeldsp_neon.S", dst.as_mut_ptr(), src.as_ptr(), stride,
     [dst.len() == 7 * stride + 8, src.len() == 7 * stride + 8, stride >= 8, stride <= 1073741824])]
 fn ff_avg_h264_qpel8_mc00_neon(dst: &mut [u8], src: &[u8], stride: usize);
-

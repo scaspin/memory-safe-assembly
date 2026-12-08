@@ -20,6 +20,8 @@ mod misc;
 mod misc_video;
 #[cfg(feature = "pixel")]
 mod pixel;
+#[cfg(feature = "probe")]
+mod probe;
 #[cfg(feature = "swscale")]
 mod swscale;
 #[cfg(feature = "tx_float")]
@@ -34,5 +36,3 @@ mod vvc;
 mod vvc_alf;
 #[cfg(feature = "yuv2rgb")]
 mod yuv2rgb;
-#[cfg(feature = "probe")]
-mod probe;

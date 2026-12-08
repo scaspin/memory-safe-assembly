@@ -1,5 +1,5 @@
-use crate::rav1dsrc::align::Align16;
 use crate::rav1dsrc::align::Align8;
+use crate::rav1dsrc::align::Align16;
 use crate::rav1dsrc::align::ArrayDefault;
 use crate::rav1dsrc::intops::clip;
 use std::ffi::c_int;

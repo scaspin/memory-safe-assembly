@@ -9,7 +9,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     for entry in entries.flatten() {
         println!("cargo::rerun-if-changed={}", entry.path().display());
-        fs::copy(entry.path(), format!("{out_dir}/{}", entry.file_name().to_string_lossy()))?;
+        fs::copy(
+            entry.path(),
+            format!("{out_dir}/{}", entry.file_name().to_string_lossy()),
+        )?;
     }
     Ok(())
 }

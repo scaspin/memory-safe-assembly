@@ -1,4 +1,3 @@
-
 #[bums_macros::check_mem_safe("sha1_compress_arm64.S", state.as_mut_ptr(), nblocks, data.as_ptr(), [data.len() == 64 * nblocks])]
 fn AccelerateCrypto_SHA1_compress(state: &mut [u32; 5], nblocks: usize, data: &[u8]);
 

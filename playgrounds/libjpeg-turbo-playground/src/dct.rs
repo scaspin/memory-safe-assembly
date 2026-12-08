@@ -14,27 +14,57 @@ fn jsimd_fdct_float_sse(data: &mut [f32]);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("jidctint-sse2-x86_64.S", dct_table.as_ptr(), coef_block.as_ptr(), output_buf.as_ptr(), output_col,
     [dct_table.len() == 64, coef_block.len() == 64, output_buf == [&mut [u8; output_col + 8]; 8]]))]
-fn jsimd_idct_islow_sse2(dct_table: &[i16], coef_block: &[i16], output_buf: &[*mut u8], output_col: u32);
+fn jsimd_idct_islow_sse2(
+    dct_table: &[i16],
+    coef_block: &[i16],
+    output_buf: &[*mut u8],
+    output_col: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("jidctint-avx2-x86_64.S", dct_table.as_ptr(), coef_block.as_ptr(), output_buf.as_ptr(), output_col,
     [dct_table.len() == 64, coef_block.len() == 64, output_buf == [&mut [u8; output_col + 8]; 8]]))]
-fn jsimd_idct_islow_avx2(dct_table: &[i16], coef_block: &[i16], output_buf: &[*mut u8], output_col: u32);
+fn jsimd_idct_islow_avx2(
+    dct_table: &[i16],
+    coef_block: &[i16],
+    output_buf: &[*mut u8],
+    output_col: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("jidctfst-sse2-x86_64.S", dct_table.as_ptr(), coef_block.as_ptr(), output_buf.as_ptr(), output_col,
     [dct_table.len() == 64, coef_block.len() == 64, output_buf == [&mut [u8; output_col + 8]; 8]]))]
-fn jsimd_idct_ifast_sse2(dct_table: &[i16], coef_block: &[i16], output_buf: &[*mut u8], output_col: u32);
+fn jsimd_idct_ifast_sse2(
+    dct_table: &[i16],
+    coef_block: &[i16],
+    output_buf: &[*mut u8],
+    output_col: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("jidctflt-sse2-x86_64.S", dct_table.as_ptr(), coef_block.as_ptr(), output_buf.as_ptr(), output_col,
     [dct_table.len() == 64, coef_block.len() == 64, output_buf == [&mut [u8; output_col + 8]; 8]]))]
-fn jsimd_idct_float_sse2(dct_table: &[f32], coef_block: &[i16], output_buf: &[*mut u8], output_col: u32);
+fn jsimd_idct_float_sse2(
+    dct_table: &[f32],
+    coef_block: &[i16],
+    output_buf: &[*mut u8],
+    output_col: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("jidctred-sse2-x86_64.S", dct_table.as_ptr(), coef_block.as_ptr(), output_buf.as_ptr(), output_col,
     [dct_table.len() == 64, coef_block.len() == 64, output_buf == [&mut [u8; output_col + 4]; 4]]))]
-fn jsimd_idct_4x4_sse2(dct_table: &[i16], coef_block: &[i16], output_buf: &[*mut u8], output_col: u32);
+fn jsimd_idct_4x4_sse2(
+    dct_table: &[i16],
+    coef_block: &[i16],
+    output_buf: &[*mut u8],
+    output_col: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("jidctred-sse2-x86_64.S", dct_table.as_ptr(), coef_block.as_ptr(), output_buf.as_ptr(), output_col,
     [dct_table.len() == 64, coef_block.len() == 64, output_buf == [&mut [u8; output_col + 2]; 2]]))]
-fn jsimd_idct_2x2_sse2(dct_table: &[i16], coef_block: &[i16], output_buf: &[*mut u8], output_col: u32);
+fn jsimd_idct_2x2_sse2(
+    dct_table: &[i16],
+    coef_block: &[i16],
+    output_buf: &[*mut u8],
+    output_col: u32,
+);
 
 #[cfg_attr(target_arch = "x86_64", bums::check_mem_safe("jquanti-sse2-x86_64.S", coef_block.as_mut_ptr(), divisors.as_ptr(), workspace.as_ptr(),
     [coef_block.len() == 64, divisors.len() == 256, workspace.len() == 64]))]

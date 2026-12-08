@@ -1,4 +1,3 @@
-
 #[bums_macros::check_mem_safe("ntt_forward.S", coeffs.as_mut_ptr())]
 fn ccmlkem_ntt_forward(coeffs: &mut [i16; 256]);
 
