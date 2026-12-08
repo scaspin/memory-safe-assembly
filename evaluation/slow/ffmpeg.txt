@@ -72,3 +72,9 @@ ff_crc32_pmull_eor3_aarch64
 ff_deinterleave_bytes_neon
 ff_interleave_bytes_neon
 ff_xyz12Torgb48le_neon_asm
+ff_nv12_to_bgr565le_neon
+ff_nv21_to_bgr565le_neon
+ff_nv21_to_rgb555le_neon
+ff_nv21_to_bgr555le_neon
+ff_nv12_to_rgb555le_neon
+ff_nv12_to_bgr555le_neon

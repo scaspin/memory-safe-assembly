@@ -5450,6 +5450,7 @@ impl<M: Machine> Engine<M> {
         let mut walked: BTreeSet<usize> = self.jump_history[since..]
             .iter()
             .map(|record| record.point.pc)
+            .filter(|&pc| self.record_at(pc, |record| !record.unconfinable.is_empty()))
             .collect();
         walked.insert(active.pc);
         self.loops.active.pop();
@@ -5724,9 +5725,10 @@ impl<M: Machine> Engine<M> {
         else {
             return;
         };
+        let enclosing_loop_still_summarizes = !self.loops.active.is_empty();
         let Some(value) = values
             .iter()
-            .filter(|value| !divides(value))
+            .filter(|value| !(enclosing_loop_still_summarizes && divides(value)))
             .find(|value| {
                 self.proves(AbstractComparison::new(
                     "==",
