@@ -4,5 +4,14 @@ target/
 scrape-asm/bin
 scrape-asm/lib
 scrape-asm/hashes
-crypto-playground/bin
-crypto-playground/lib
+playgrounds/crypto-playground/bin
+playgrounds/crypto-playground/lib
+s2n-bignum/
+scrape-asm/crates/
+bugs/cve-examples/
+__pycache__/
+evaluation/results/
+target-isolated/
+/s2n-bignum
+pyvenv.cfg
+bugs/reports/*FOR-FILING*.md

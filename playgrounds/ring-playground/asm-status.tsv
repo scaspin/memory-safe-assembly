@@ -1,0 +1,92 @@
+function	arch	status	seconds	note
+aes_hw_set_encrypt_key	aarch64	verified	0.133	
+aes_hw_ctr32_encrypt_blocks	aarch64	verified	0.243	
+aes_gcm_enc_kernel	aarch64	verified	0.667	
+aes_gcm_dec_kernel	aarch64	verified	0.784	
+vpaes_ctr32_encrypt_blocks	aarch64	verified	0.766	
+gcm_init_neon	aarch64	verified	0.126	
+gcm_gmult_neon	aarch64	verified	0.110	
+gcm_ghash_neon	aarch64	verified	0.108	
+gcm_init_clmul	aarch64	verified	0.018	
+gcm_gmult_clmul	aarch64	verified	0.110	
+ChaCha20_ctr32_nohw	aarch64	verified	2.150	
+vpaes_set_encrypt_key	aarch64	verified	10.036	
+ChaCha20_ctr32_neon	aarch64	verified	8.220	
+chacha20_poly1305_seal	aarch64	verified	81.217	
+sha256_block_data_order_nohw	aarch64	verified	4.020	
+sha256_block_data_order_hw	aarch64	verified	0.126	
+sha512_block_data_order_nohw	aarch64	verified	0.210	
+sha512_block_data_order_hw	aarch64	verified	0.131	
+bn_mul_mont_nohw	aarch64	verified	1.121	
+bn_mul4x_mont	aarch64	verified	2.098	
+bn_sqr8x_mont	aarch64	verified	7.441	
+ecp_nistz256_mul_mont	aarch64	verified	0.124	
+ecp_nistz256_sqr_mont	aarch64	verified	0.108	
+ecp_nistz256_neg	aarch64	verified	0.125	
+ecp_nistz256_ord_mul_mont	aarch64	verified	0.106	
+ecp_nistz256_ord_sqr_mont	aarch64	verified	0.107	
+ecp_nistz256_point_double	aarch64	verified	0.119	
+ecp_nistz256_point_add	aarch64	verified	0.220	
+ecp_nistz256_point_add_affine	aarch64	verified	0.118	
+ecp_nistz256_select_w5	aarch64	verified	0.103	
+ecp_nistz256_select_w7	aarch64	verified	0.122	
+chacha20_poly1305_open	aarch64	verified	207.930	
+aes_hw_set_encrypt_key_base	x86_64	verified	0.126	
+aes_hw_set_encrypt_key_alt	x86_64	verified	0.126	
+aes_hw_ctr32_encrypt_blocks	x86_64	verified	0.893	
+aesni_gcm_encrypt	x86_64	FAIL	24.077	engine: branch depth (openssl: step budget)
+aes_gcm_enc_update_vaes_avx2	x86_64	verified	1.236	
+aes_gcm_dec_update_vaes_avx2	x86_64	verified	0.886	
+vpaes_set_encrypt_key	x86_64	verified	0.110	
+vpaes_ctr32_encrypt_blocks	x86_64	verified	0.454	
+gcm_init_clmul	x86_64	verified	0.107	
+gcm_ghash_clmul	x86_64	verified	0.125	
+gcm_init_avx	x86_64	verified	0.102	
+gcm_ghash_avx	x86_64	verified	0.231	
+gcm_init_vpclmulqdq_avx2	x86_64	verified	0.110	
+gcm_ghash_vpclmulqdq_avx2_1	x86_64	verified	0.123	
+ChaCha20_ctr32_nohw	x86_64	verified	0.213	
+ChaCha20_ctr32_ssse3_4x	x86_64	verified	0.455	
+ChaCha20_ctr32_avx2	x86_64	verified	1.562	
+aesni_gcm_decrypt	x86_64	FAIL	39.344	engine: branch depth exceeded 32 in the 6x loop
+chacha20_poly1305_seal_sse41	x86_64	verified	66.741	
+chacha20_poly1305_seal_avx2	x86_64	verified	176.284	
+chacha20_poly1305_open_sse41	x86_64	FAIL	147.080	verifies with openssl-rest engine (66 s)
+sha256_block_data_order_nohw	x86_64	verified	0.886	
+sha256_block_data_order_hw	x86_64	verified	0.100	
+sha256_block_data_order_ssse3	x86_64	verified	0.442	
+sha256_block_data_order_avx	x86_64	verified	0.452	
+sha512_block_data_order_nohw	x86_64	verified	1.121	
+sha512_block_data_order_avx	x86_64	verified	0.684	
+chacha20_poly1305_open_avx2	x86_64	FAIL	97.535	engine: shared SSE4.1 backward byte tail after widened rsi; open_sse41 verifies the same tail
+bn_mul4x_mont	x86_64	FAIL	444.463	engine: exploration limit, unresolved loop at line 367
+bn_mulx4x_mont	x86_64	FAIL	0.116	verifies with openssl-rest engine (4 s)
+bn_sqr8x_mont	x86_64	FAIL	6.555	engine: frame rebasing; timeout with openssl-rest engine
+bn_mul4x_mont_gather5	x86_64	FAIL	3.457	verifies with openssl-rest engine (15 s)
+bn_mulx4x_mont_gather5	x86_64	FAIL	0.548	verifies with openssl-rest engine (33 s)
+bn_power5_nohw	x86_64	FAIL	12.547	engine: exploration limit
+bn_powerx5	x86_64	FAIL	1.345	engine: exploration limit
+bn_scatter5	x86_64	verified	0.110	
+bn_gather5	x86_64	verified	0.123	
+ecp_nistz256_neg	x86_64	verified	0.101	
+ecp_nistz256_mul_mont_nohw	x86_64	verified	0.110	
+ecp_nistz256_mul_mont_adx	x86_64	verified	0.124	
+ecp_nistz256_sqr_mont_nohw	x86_64	verified	0.110	
+ecp_nistz256_sqr_mont_adx	x86_64	verified	0.123	
+ecp_nistz256_ord_mul_mont_nohw	x86_64	verified	0.106	
+ecp_nistz256_ord_mul_mont_adx	x86_64	verified	0.110	
+ecp_nistz256_ord_sqr_mont_nohw	x86_64	verified	0.244	
+ecp_nistz256_ord_sqr_mont_adx	x86_64	verified	0.226	
+ecp_nistz256_select_w5_nohw	x86_64	verified	0.110	
+ecp_nistz256_select_w5_avx2	x86_64	verified	0.110	
+ecp_nistz256_select_w7_nohw	x86_64	verified	0.122	
+ecp_nistz256_select_w7_avx2	x86_64	verified	0.107	
+ecp_nistz256_point_double_nohw	x86_64	verified	0.124	
+ecp_nistz256_point_double_adx	x86_64	verified	0.110	
+ecp_nistz256_point_add_nohw	x86_64	verified	0.233	
+ecp_nistz256_point_add_adx	x86_64	verified	0.215	
+ecp_nistz256_point_add_affine_nohw	x86_64	verified	0.123	
+ecp_nistz256_point_add_affine_adx	x86_64	verified	0.110	
+fiat_curve25519_adx_mul	x86_64	verified	0.110	
+fiat_curve25519_adx_square	x86_64	verified	0.014	
+bn_mul_mont_nohw	x86_64	TIMEOUT	600.071	engine: timeout (page-probed frame, paths)

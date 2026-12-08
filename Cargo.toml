@@ -1,9 +1,23 @@
 [workspace]
 members = [
   "bums_macros",
+  "bums_annotations",
+  "bums-check",
   "memsafe-checker",
-  "crypto-playground",
-  "rav1d-playground"
+  "playgrounds/crypto-playground",
+  "playgrounds/bignum-playground",
+  "playgrounds/rav1d-playground",
+  "playgrounds/corecrypto-playground",
+  "playgrounds/graviola-playground",
+  "playgrounds/candle-playground",
+  "playgrounds/ffmpeg-playground",
+  "playgrounds/openblas-playground",
+  "playgrounds/compression-playground",
+  "playgrounds/blake3-secp256k1-playground",
+  "playgrounds/secsep-playground",
+  "playgrounds/openssl-playground",
+  "playgrounds/libjpeg-turbo-playground",
+  "playgrounds/ring-playground"
 ]
 exclude = ["scrape-asm"]
 resolver = "2"

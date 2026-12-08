@@ -1,0 +1,12 @@
+[package]
+name = "libjpeg-turbo-playground"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Annotations for libjpeg-turbo's x86-64 SIMD assembly (https://github.com/libjpeg-turbo/libjpeg-turbo,
+# revision in LIBJPEG_TURBO_REVISION), flattened to AT&T syntax by extract-asm.py. The crate
+# never links; only the proc-macro's symbolic execution runs. Check it with bums-check.
+
+[dependencies]
+bums_macros = { path = "../../bums_macros" }

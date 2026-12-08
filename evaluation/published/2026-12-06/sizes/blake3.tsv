@@ -1,0 +1,14 @@
+blake3_hash_many_neon	src/blake3_neon.rs	2095
+blake3_compress_in_place_portable	src/blake3_neon.rs	891
+secp_scalar_mul	src/secp256k1_a64.rs	277
+secp_scalar_add	src/secp256k1_a64.rs	64
+secp_scalar_set_b32	src/secp256k1_a64.rs	55
+secp_scalar_get_b32	src/secp256k1_a64.rs	13
+secp_fe_mul	src/secp256k1_a64.rs	192
+secp_fe_sqr	src/secp256k1_a64.rs	126
+secp_fe_normalize	src/secp256k1_a64.rs	42
+secp_fe_set_b32_mod	src/secp256k1_a64.rs	59
+secp_fe_get_b32	src/secp256k1_a64.rs	67
+secp_sha256_transform	src/secp256k1_a64.rs	1959
+secp_sha256_write	src/secp256k1_a64.rs	2020
+secp_sha256_finalize	src/secp256k1_a64.rs	163

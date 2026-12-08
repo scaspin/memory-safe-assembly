@@ -1,0 +1,15 @@
+candle_vec_add_f16	src/lib.rs	verified	0.116		48	2	201	408	0.021	0.013	0.007	0.043	0.004	0.004	0.013
+candle_vec_dot_f16	src/lib.rs	verified	0.326		118	3	735	964	0.047	0.055	0.016	0.107	0.022	0.004	0.026
+candle_f16_vec_reduce	src/lib.rs	verified	0.105		33	0	33	12	0.000	0.000	0.000	0.002	0.000	0.003	0.000
+candle_f16_vecops_vec_add	src/lib.rs	verified	0.117		48	2	201	408	0.022	0.014	0.007	0.044	0.004	0.004	0.013
+candle_f16_vec_dot	src/lib.rs	verified	0.327		117	3	707	896	0.044	0.055	0.017	0.092	0.025	0.004	0.026
+candle_q2k_vec_dot	src/lib.rs	verified	0.105		177	1	479	270	0.015	0.003	0.001	0.024	0.001	0.004	0.003
+candle_q4k_vec_dot	src/lib.rs	verified	0.423		166	1	468	258	0.363	0.003	0.001	0.026	0.001	0.004	0.004
+candle_q3k_vec_dot	src/lib.rs	verified	0.530		248	1	706	260	0.401	0.003	0.001	0.024	0.001	0.004	0.004
+candle_q6k_vec_dot	src/lib.rs	verified	0.116		201	1	573	322	0.020	0.003	0.001	0.028	0.001	0.004	0.003
+candle_q8k_vec_dot	src/lib.rs	verified	0.105		93	1	263	241	0.009	0.004	0.001	0.027	0.001	0.004	0.004
+candle_q5k_vec_dot	src/lib.rs	verified	0.756		193	1	551	237	0.607	0.003	0.001	0.024	0.001	0.004	0.004
+candle_q6k_vec_dot_4	src/lib.rs	verified	0.432		501	2	2419	1246	0.073	0.005	0.002	0.238	0.002	0.005	0.012
+candle_q4_0_vec_dot	src/lib.rs	verified	0.101		54	1	110	96	0.009	0.003	0.004	0.017	0.001	0.004	0.004
+candle_q8_0_vec_dot	src/lib.rs	verified	0.105		48	1	101	100	0.008	0.003	0.004	0.013	0.001	0.003	0.004
+candle_q4k_vec_dot_4	src/lib.rs	verified	6.752		307	2	1550	1266	6.520	0.011	0.002	0.167	0.003	0.006	0.016
